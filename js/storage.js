@@ -5,6 +5,7 @@ const DEFAULT_STATE = {
     sfx: true,
     ambience: false,
     particles: true,
+    movementSensitivity: 100,
   },
   completedPhases: [], // array of "level-phase" e.g. "1-1"
   unlockedCount: 1, // 1..20
@@ -22,7 +23,14 @@ export function loadState() {
     }
     const parsed = JSON.parse(raw);
     return {
-      settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+      settings: {
+        ...DEFAULT_STATE.settings,
+        ...(parsed.settings || {}),
+        movementSensitivity:
+          typeof parsed.settings?.movementSensitivity === "number"
+            ? Math.max(25, Math.min(150, parsed.settings.movementSensitivity))
+            : DEFAULT_STATE.settings.movementSensitivity,
+      },
       completedPhases: Array.isArray(parsed.completedPhases) ? parsed.completedPhases : [],
       unlockedCount: typeof parsed.unlockedCount === "number" ? Math.max(1, parsed.unlockedCount) : 1,
     };

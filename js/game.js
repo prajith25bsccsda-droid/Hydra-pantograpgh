@@ -25,6 +25,9 @@ export class HydraGame {
     this.pantoTracePosition = null;
     this.pantoTraceTarget = null;
     this.shapeTemplate = "free";
+    this.movementSensitivity = 1;
+    this.mousePreviousPoint = null;
+    this.smoothPointerTarget = null;
 
     this.flowNodes = new Set();
     this.flowEdges = new Set();
@@ -67,6 +70,13 @@ export class HydraGame {
   setShapeTemplate(shape) {
     const allowed = ["free", "circle", "square", "rectangle", "triangle"];
     this.shapeTemplate = allowed.includes(shape) ? shape : "free";
+  }
+
+  setMovementSensitivity(value) {
+    const numeric = Number(value);
+    this.movementSensitivity = Number.isFinite(numeric)
+      ? Math.max(0.25, Math.min(1.5, numeric / 100))
+      : 1;
   }
 
   begin() {
@@ -223,6 +233,8 @@ export class HydraGame {
       if (hit.type === "panto") {
         this.draggingPanto = true;
         this._startStroke();
+        this.mousePreviousPoint = pos;
+        this.smoothPointerTarget = null;
         if (typeof hit.index === "number") {
           this.pantoTargetT = hit.index;
           this.pantoAnimT = hit.index;
@@ -248,6 +260,8 @@ export class HydraGame {
 
     window.addEventListener("pointerup", () => {
       this.draggingPanto = false;
+      this.mousePreviousPoint = null;
+      this.smoothPointerTarget = null;
       this._endStroke();
     });
 
@@ -255,7 +269,34 @@ export class HydraGame {
       if (!this.phase || this.paused) return;
       const pos = getPos(e);
       if (this.draggingPanto && this.phase.pantograph) {
-        const trace = this._clampTracePosition(pos);
+        let trace = pos;
+        if (this.mousePreviousPoint) {
+          const dx = pos.x - this.mousePreviousPoint.x;
+          const dy = pos.y - this.mousePreviousPoint.y;
+          const movementScale = 0.6 + this.movementSensitivity * 0.4;
+          trace = {
+            x: this.pantoTraceTarget
+              ? this.pantoTraceTarget.x + dx * movementScale
+              : pos.x,
+            y: this.pantoTraceTarget
+              ? this.pantoTraceTarget.y + dy * movementScale
+              : pos.y,
+          };
+          const movement = Math.hypot(dx, dy);
+          if (movement < 1.2) {
+            trace = this.pantoTraceTarget || pos;
+          }
+        }
+        trace = this._clampTracePosition(trace);
+        if (this.smoothPointerTarget) {
+          const mix = 0.55;
+          trace = {
+            x: this.smoothPointerTarget.x + (trace.x - this.smoothPointerTarget.x) * mix,
+            y: this.smoothPointerTarget.y + (trace.y - this.smoothPointerTarget.y) * mix,
+          };
+        }
+        this.smoothPointerTarget = trace;
+        this.mousePreviousPoint = pos;
         this.pantoTraceTarget = trace;
         const geometry = this._getPantographGeometry();
         if (geometry) {
@@ -268,9 +309,9 @@ export class HydraGame {
           this.pantoTargetT = lengthSquared
             ? Math.max(0, Math.min(1, ((trace.x - p0.x) * dx + (trace.y - p0.y) * dy) / lengthSquared))
             : 0;
+          this._setPantographIndex(this.pantoTargetT >= 0.5 ? 1 : 0, false);
         }
         this.controlFlash = 1;
-        this._setPantographIndex(t >= 0.5 ? 1 : 0, false);
       }
       this.hoverTarget = this._hitTest(pos.x, pos.y);
       this.canvas.style.cursor = this.hoverTarget ? "pointer" : "default";
@@ -697,7 +738,7 @@ export class HydraGame {
     }
 
     if (this.phase.pantograph && this.controlKeys.size > 0) {
-      const speed = dt * 0.72;
+      const speed = dt * 0.72 * this.movementSensitivity;
       if (!this.pantoTraceTarget) {
         this.pantoTraceTarget = { ...this._getPantoHandlePos() };
       }

@@ -319,14 +319,19 @@ document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
 const sfxCheckbox = document.getElementById("setting-sfx");
 const ambienceCheckbox = document.getElementById("setting-ambience");
 const particlesCheckbox = document.getElementById("setting-particles");
+const sensitivityRange = document.getElementById("setting-sensitivity");
+const sensitivityValue = document.getElementById("setting-sensitivity-value");
 
 sfxCheckbox.checked = state.settings.sfx;
 ambienceCheckbox.checked = state.settings.ambience;
 particlesCheckbox.checked = state.settings.particles;
+sensitivityRange.value = state.settings.movementSensitivity;
+sensitivityValue.textContent = `${state.settings.movementSensitivity}%`;
 
 sound.setSfx(state.settings.sfx);
 sound.setAmbience(state.settings.ambience);
 game.setParticlesEnabled(state.settings.particles);
+game.setMovementSensitivity(state.settings.movementSensitivity);
 
 sfxCheckbox.addEventListener("change", (e) => {
   state.settings.sfx = e.target.checked;
@@ -343,6 +348,14 @@ ambienceCheckbox.addEventListener("change", (e) => {
 particlesCheckbox.addEventListener("change", (e) => {
   state.settings.particles = e.target.checked;
   game.setParticlesEnabled(state.settings.particles);
+  saveState(state);
+});
+
+sensitivityRange.addEventListener("input", (e) => {
+  const value = Number(e.target.value);
+  sensitivityValue.textContent = `${value}%`;
+  state.settings.movementSensitivity = value;
+  game.setMovementSensitivity(value);
   saveState(state);
 });
 
