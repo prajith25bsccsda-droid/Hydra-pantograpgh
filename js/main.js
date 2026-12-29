@@ -32,7 +32,16 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
       showObjectiveSuccess(`Drawing complete: ${capitalize(shape)}`);
     } else if (type === "hydraulic") {
       showObjectiveSuccess("Hydraulic objective complete");
+    } else if (type === "phase") {
+      const phaseId = PHASES[currentPhaseIndex].id;
+      if (!state.completedChallenges.includes(phaseId)) {
+        state.completedChallenges.push(phaseId);
+        saveState(state);
+      }
     }
+  },
+  onChallengeFailure: ({ reason }) => {
+    showChallengeFailure(reason);
   },
   onStatsChange: ({ moves, filledBasins, totalBasins }) => {
     document.getElementById("hud-moves").textContent = moves;
@@ -125,6 +134,18 @@ function showObjectiveSuccess(message) {
   }, 2200);
 }
 
+function showChallengeFailure(reason) {
+  const toast = document.getElementById("objective-failure");
+  toast.querySelector("strong").textContent = reason;
+  toast.classList.add("visible");
+  if (window.challengeFailureTimer) {
+    clearTimeout(window.challengeFailureTimer);
+  }
+  window.challengeFailureTimer = setTimeout(() => {
+    toast.classList.remove("visible");
+  }, 2600);
+}
+
 function renderLevelsGrid() {
   const grid = document.getElementById("levels-grid");
   grid.innerHTML = "";
@@ -185,6 +206,10 @@ function startPhase(index) {
   document.getElementById("objective-title").textContent = phase.objective.title;
   document.getElementById("objective-description").textContent =
     `${phase.objective.hydraulic}. ${phase.objective.description}`;
+  document.getElementById("challenge-difficulty").textContent =
+    `Difficulty: ${phase.objective.difficulty}`;
+  document.getElementById("challenge-accuracy").textContent =
+    `Accuracy: ${Math.round(phase.objective.accuracy * 100)}%`;
   updateObjectiveDisplay(false, false, 0);
   drawingToggle.setAttribute("aria-pressed", "true");
   drawingToggle.textContent = "✎ On";

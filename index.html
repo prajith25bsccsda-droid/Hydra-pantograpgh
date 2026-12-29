@@ -106,6 +106,10 @@
           <span class="objective-kicker">CURRENT OBJECTIVE</span>
           <strong id="objective-title">Trace the Shape</strong>
           <p id="objective-description">Complete the hydraulic and drawing tasks.</p>
+          <div class="challenge-meta">
+            <span id="challenge-difficulty">Difficulty: Easy</span>
+            <span id="challenge-accuracy">Accuracy: 72%</span>
+          </div>
           <div class="objective-list">
             <span id="objective-hydraulic">○ Hydraulic: Not completed</span>
             <span id="objective-drawing">○ Drawing: Not completed</span>
@@ -116,6 +120,10 @@
           <span>✓</span>
           <strong>Objective Complete</strong>
         </div>
+        <div id="objective-failure" class="objective-success objective-failure" role="alert" aria-live="assertive">
+          <span>!</span>
+          <strong>Challenge needs another attempt</strong>
+        </div>
         <div class="drawing-toolbar" aria-label="Drawing controls">
           <span class="drawing-toolbar-label">DRAWING</span>
           <select id="shape-template" class="shape-select" aria-label="Shape template">
@@ -124,6 +132,12 @@
             <option value="square">Square</option>
             <option value="rectangle">Rectangle</option>
             <option value="triangle">Triangle</option>
+            <option value="diamond">Diamond</option>
+            <option value="zigzag">Zigzag</option>
+            <option value="cross">Cross</option>
+            <option value="spiral">Spiral</option>
+            <option value="step">Step</option>
+            <option value="star">Star</option>
           </select>
           <button id="btn-drawing-toggle" class="btn btn-ghost btn-sm" type="button" aria-pressed="true">✎ On</button>
           <button id="btn-drawing-undo" class="btn btn-ghost btn-sm" type="button">↶ Undo</button>

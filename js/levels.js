@@ -7,15 +7,33 @@ export const LEVEL_METADATA = [
 
 function createPhase(level, phase, title, config) {
   const globalIndex = (level - 1) * 5 + phase;
-  const shapeNames = ["circle", "square", "rectangle", "triangle"];
-  const shapeTitles = {
-    circle: "Trace the Circle",
-    square: "Trace the Square",
-    rectangle: "Trace the Rectangle",
-    triangle: "Trace the Triangle",
-  };
-  const requiredShape = config.objective?.requiredShape ||
-    shapeNames[(globalIndex + level - 2) % shapeNames.length];
+  const challenges = [
+    { shape: "circle", difficulty: "Easy", title: "Perfect the Circle", instruction: "Move smoothly around the complete circular guide." },
+    { shape: "square", difficulty: "Easy", title: "Corner Control", instruction: "Trace each square edge and stop cleanly at every corner." },
+    { shape: "triangle", difficulty: "Medium", title: "Three-Point Precision", instruction: "Connect all three triangle points without leaving gaps." },
+    { shape: "rectangle", difficulty: "Medium", title: "Balanced Rectangle", instruction: "Trace both long and short edges evenly." },
+    { shape: "diamond", difficulty: "Medium", title: "Diamond Alignment", instruction: "Follow the diamond guide through four exact corners." },
+    { shape: "zigzag", difficulty: "Medium", title: "Zigzag Control", instruction: "Alternate smoothly across every zigzag point." },
+    { shape: "cross", difficulty: "Hard", title: "Hydraulic Cross", instruction: "Trace the horizontal and vertical bars precisely." },
+    { shape: "spiral", difficulty: "Hard", title: "Inward Spiral", instruction: "Follow the spiral from the outside toward the center." },
+    { shape: "step", difficulty: "Hard", title: "Pressure Steps", instruction: "Trace each step in one continuous mechanical path." },
+    { shape: "star", difficulty: "Hard", title: "Five-Point Star", instruction: "Trace the star continuously in one direction." },
+    { shape: "circle", difficulty: "Medium", title: "Wide Arc Circuit", instruction: "Complete the circle while staying near the outer guide." },
+    { shape: "square", difficulty: "Hard", title: "Square Micro-Corners", instruction: "Trace the square with precise changes at all corners." },
+    { shape: "zigzag", difficulty: "Hard", title: "Dual-Zigzag Relay", instruction: "Maintain accurate spacing across alternating zigzag rows." },
+    { shape: "triangle", difficulty: "Easy", title: "Triangle Basics", instruction: "Complete all three sides of the triangle guide." },
+    { shape: "rectangle", difficulty: "Hard", title: "Narrow Rectangle", instruction: "Trace the narrow rectangle without crossing its edges." },
+    { shape: "spiral", difficulty: "Medium", title: "Outer Spiral Sweep", instruction: "Trace a full clockwise spiral path." },
+    { shape: "cross", difficulty: "Medium", title: "Cross Junction", instruction: "Pass through the center and complete both bars." },
+    { shape: "step", difficulty: "Medium", title: "Ascending Locks", instruction: "Follow every rising step in the correct direction." },
+    { shape: "diamond", difficulty: "Hard", title: "Rotated Diamond", instruction: "Complete the diamond with high corner accuracy." },
+    { shape: "star", difficulty: "Hard", title: "Master Star Trace", instruction: "Complete the star with no missed points or breaks." },
+  ];
+  const challenge = config.objective?.challenge ||
+    challenges[(globalIndex - 1) % challenges.length];
+  const requiredShape = config.objective?.requiredShape || challenge.shape;
+  const difficulty = config.objective?.difficulty || challenge.difficulty;
+  const requiredAccuracy = difficulty === "Easy" ? 0.72 : difficulty === "Medium" ? 0.82 : 0.90;
   return {
     id: `${level}-${phase}`,
     globalIndex,
@@ -26,9 +44,11 @@ function createPhase(level, phase, title, config) {
     objective: {
       hydraulic: "Fill every hydraulic basin",
       shape: requiredShape,
-      title: config.objective?.title || shapeTitles[requiredShape],
+      difficulty,
+      accuracy: requiredAccuracy,
+      title: config.objective?.title || challenge.title,
       description: config.objective?.description ||
-        `Select ${requiredShape} and trace its guide with the drawing pointer.`,
+        challenge.instruction,
     },
   };
 }

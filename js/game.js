@@ -33,8 +33,10 @@ export class HydraGame {
     this.objectiveHydraulicComplete = false;
     this.phaseCompletionCalled = false;
     this.objectiveEvalCooldown = 0;
+    this.challengeFailureCooldown = 0;
     this.objectiveSuccessTimer = null;
     this.objectiveEvalCooldown = 0;
+    this.challengeFailureCooldown = 0;
     this.movementSensitivity = 1;
     this.mousePreviousPoint = null;
     this.smoothPointerTarget = null;
@@ -78,7 +80,10 @@ export class HydraGame {
   }
 
   setShapeTemplate(shape) {
-    const allowed = ["free", "circle", "square", "rectangle", "triangle"];
+    const allowed = [
+      "free", "circle", "square", "rectangle", "triangle", "diamond",
+      "zigzag", "cross", "spiral", "step", "star",
+    ];
     this.shapeTemplate = allowed.includes(shape) ? shape : "free";
   }
 
@@ -528,6 +533,19 @@ export class HydraGame {
           });
         }
       }
+    } else if (guide.type === "path" || guide.type === "polygon") {
+      const corners = guide.closed
+        ? [...guide.points, guide.points[0]]
+        : guide.points;
+      for (let side = 0; side < corners.length - 1; side += 1) {
+        for (let i = 0; i < 16; i += 1) {
+          const t = i / 15;
+          samples.push({
+            x: corners[side].x + (corners[side + 1].x - corners[side].x) * t,
+            y: corners[side].y + (corners[side + 1].y - corners[side].y) * t,
+          });
+        }
+      }
     } else {
       const corners = [
         { x: guide.x, y: guide.y },
@@ -551,6 +569,9 @@ export class HydraGame {
 
   _evaluateShapeObjective() {
     if (!this.objective || this.objectiveDrawingComplete) return;
+    const strokePoints = [...this.strokes, this.currentStroke].flatMap(
+      (stroke) => stroke || []
+    );
     if (this.shapeTemplate !== this.objective.shape) {
       this.callbacks.onObjectiveChange?.({
         hydraulic: this.objectiveHydraulicComplete,
@@ -558,12 +579,15 @@ export class HydraGame {
         progress: 0,
         shape: this.objective.shape,
       });
+      if (strokePoints.length >= 8 && this.challengeFailureCooldown <= 0) {
+        this.callbacks.onChallengeFailure?.({
+          reason: `Select ${this.objective.shape} to match this challenge.`,
+        });
+        this.challengeFailureCooldown = 1.5;
+      }
       return;
     }
 
-    const strokePoints = [...this.strokes, this.currentStroke].flatMap(
-      (stroke) => stroke || []
-    );
     if (strokePoints.length < 8) {
       this.callbacks.onObjectiveChange?.({
         hydraulic: this.objectiveHydraulicComplete,
@@ -587,7 +611,8 @@ export class HydraGame {
       if (nearest <= threshold) covered += 1;
     }
     const progress = samples.length ? covered / samples.length : 0;
-    if (progress >= 0.68) {
+    const requiredAccuracy = this.objective.accuracy || 0.72;
+    if (progress >= requiredAccuracy) {
       this.objectiveDrawingComplete = true;
       this.callbacks.onObjectiveChange?.({
         hydraulic: this.objectiveHydraulicComplete,
@@ -607,6 +632,13 @@ export class HydraGame {
         progress,
         shape: this.objective.shape,
       });
+      if (!this.currentStroke && strokePoints.length >= 8 &&
+          this.challengeFailureCooldown <= 0) {
+        this.callbacks.onChallengeFailure?.({
+          reason: `Accuracy ${Math.round(progress * 100)}%. Aim for ${Math.round(requiredAccuracy * 100)}%.`,
+        });
+        this.challengeFailureCooldown = 1.5;
+      }
     }
   }
 
@@ -704,17 +736,113 @@ export class HydraGame {
         height,
       };
     }
-    const size = scale * 0.28;
-    return {
-      type: "triangle",
-      center,
-      radius: size * 0.58,
-      points: [
-        { x: center.x, y: center.y - size * 0.58 },
-        { x: center.x - size * 0.58, y: center.y + size * 0.42 },
-        { x: center.x + size * 0.58, y: center.y + size * 0.42 },
-      ],
-    };
+    if (this.shapeTemplate === "triangle") {
+      const size = scale * 0.28;
+      return {
+        type: "triangle",
+        center,
+        radius: size * 0.58,
+        points: [
+          { x: center.x, y: center.y - size * 0.58 },
+          { x: center.x - size * 0.58, y: center.y + size * 0.42 },
+          { x: center.x + size * 0.58, y: center.y + size * 0.42 },
+        ],
+      };
+    }
+    if (this.shapeTemplate === "diamond") {
+      const size = scale * 0.22;
+      return {
+        type: "path",
+        closed: true,
+        center,
+        points: [
+          { x: center.x, y: center.y - size },
+          { x: center.x + size, y: center.y },
+          { x: center.x, y: center.y + size },
+          { x: center.x - size, y: center.y },
+        ],
+      };
+    }
+    if (this.shapeTemplate === "zigzag") {
+      const width = scale * 0.34;
+      const height = scale * 0.22;
+      const points = [];
+      for (let i = 0; i <= 6; i += 1) {
+        points.push({
+          x: center.x - width * 0.5 + (width * i) / 6,
+          y: center.y + (i % 2 === 0 ? -height * 0.5 : height * 0.5),
+        });
+      }
+      return { type: "path", closed: false, center, points };
+    }
+    if (this.shapeTemplate === "cross") {
+      const size = scale * 0.24;
+      const thickness = size * 0.28;
+      return {
+        type: "polygon",
+        closed: true,
+        center,
+        points: [
+          { x: center.x - thickness, y: center.y - size },
+          { x: center.x + thickness, y: center.y - size },
+          { x: center.x + thickness, y: center.y - thickness },
+          { x: center.x + size, y: center.y - thickness },
+          { x: center.x + size, y: center.y + thickness },
+          { x: center.x + thickness, y: center.y + thickness },
+          { x: center.x + thickness, y: center.y + size },
+          { x: center.x - thickness, y: center.y + size },
+          { x: center.x - thickness, y: center.y + thickness },
+          { x: center.x - size, y: center.y + thickness },
+          { x: center.x - size, y: center.y - thickness },
+          { x: center.x - thickness, y: center.y - thickness },
+        ],
+      };
+    }
+    if (this.shapeTemplate === "spiral") {
+      const points = [];
+      const turns = 2.5;
+      const outerRadius = scale * 0.18;
+      for (let i = 0; i <= 90; i += 1) {
+        const t = i / 90;
+        const angle = t * Math.PI * 2 * turns;
+        const radius = outerRadius * (1 - t);
+        points.push({
+          x: center.x + Math.cos(angle) * radius,
+          y: center.y + Math.sin(angle) * radius,
+        });
+      }
+      return { type: "path", closed: false, center, points };
+    }
+    if (this.shapeTemplate === "step") {
+      const width = scale * 0.32;
+      const height = scale * 0.24;
+      return {
+        type: "path",
+        closed: false,
+        center,
+        points: [
+          { x: center.x - width * 0.5, y: center.y + height * 0.5 },
+          { x: center.x - width * 0.5 + width * 0.2, y: center.y + height * 0.5 },
+          { x: center.x - width * 0.5 + width * 0.2, y: center.y + height * 0.16 },
+          { x: center.x - width * 0.5 + width * 0.4, y: center.y + height * 0.16 },
+          { x: center.x - width * 0.5 + width * 0.4, y: center.y - height * 0.16 },
+          { x: center.x - width * 0.5 + width * 0.6, y: center.y - height * 0.16 },
+          { x: center.x - width * 0.5 + width * 0.6, y: center.y - height * 0.5 },
+          { x: center.x + width * 0.5, y: center.y - height * 0.5 },
+        ],
+      };
+    }
+    const size = scale * 0.24;
+    const points = [];
+    for (let i = 0; i < 10; i += 1) {
+      const angle = -Math.PI / 2 + (Math.PI * 2 * i) / 10;
+      const radius = i % 2 === 0 ? size : size * 0.42;
+      points.push({
+        x: center.x + Math.cos(angle) * radius,
+        y: center.y + Math.sin(angle) * radius,
+      });
+    }
+    return { type: "polygon", closed: true, center, points };
   }
 
   _pointToSegmentDistance(point, a, b) {
@@ -750,6 +878,10 @@ export class HydraGame {
     let corners;
     if (guide.type === "triangle") {
       corners = [...guide.points, guide.points[0]];
+    } else if (guide.type === "path" || guide.type === "polygon") {
+      corners = guide.closed
+        ? [...guide.points, guide.points[0]]
+        : [...guide.points];
     } else {
       corners = [
         { x: guide.x, y: guide.y },
@@ -997,6 +1129,9 @@ export class HydraGame {
 
   _update(dt) {
     if (!this.phase) return;
+    if (this.challengeFailureCooldown > 0) {
+      this.challengeFailureCooldown = Math.max(0, this.challengeFailureCooldown - dt);
+    }
     if (this.objectiveEvalCooldown > 0) {
       this.objectiveEvalCooldown = Math.max(0, this.objectiveEvalCooldown - dt);
     } else if (!this.objectiveDrawingComplete) {
@@ -1096,6 +1231,10 @@ export class HydraGame {
       ctx.moveTo(guide.points[0].x, guide.points[0].y);
       guide.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
       ctx.closePath();
+    } else if (guide.type === "path" || guide.type === "polygon") {
+      ctx.moveTo(guide.points[0].x, guide.points[0].y);
+      guide.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+      if (guide.closed) ctx.closePath();
     } else {
       ctx.roundRect(guide.x, guide.y, guide.width, guide.height, 8);
     }

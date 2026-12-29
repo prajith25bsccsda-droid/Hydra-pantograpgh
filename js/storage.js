@@ -8,6 +8,7 @@ const DEFAULT_STATE = {
     movementSensitivity: 100,
   },
   completedPhases: [], // array of "level-phase" e.g. "1-1"
+  completedChallenges: [],
   unlockedCount: 1, // 1..20
 };
 
@@ -18,6 +19,8 @@ export function loadState() {
       return {
         settings: { ...DEFAULT_STATE.settings },
         completedPhases: [],
+        completedChallenges: [],
+        completedChallenges: [],
         unlockedCount: DEFAULT_STATE.unlockedCount,
       };
     }
@@ -32,6 +35,7 @@ export function loadState() {
             : DEFAULT_STATE.settings.movementSensitivity,
       },
       completedPhases: Array.isArray(parsed.completedPhases) ? parsed.completedPhases : [],
+      completedChallenges: Array.isArray(parsed.completedChallenges) ? parsed.completedChallenges : [],
       unlockedCount: typeof parsed.unlockedCount === "number" ? Math.max(1, parsed.unlockedCount) : 1,
     };
   } catch {
@@ -53,6 +57,7 @@ export function saveState(state) {
 
 export function resetProgress(state) {
   state.completedPhases = [];
+  state.completedChallenges = [];
   state.unlockedCount = 1;
   saveState(state);
 }
