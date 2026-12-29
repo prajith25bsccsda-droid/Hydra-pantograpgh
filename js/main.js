@@ -24,6 +24,16 @@ const bgRenderer = new BackgroundRenderer(document.getElementById("bg-canvas"));
 bgRenderer.start();
 
 const game = new HydraGame(document.getElementById("game-canvas"), {
+  onObjectiveChange: ({ hydraulic, drawing, progress }) => {
+    updateObjectiveDisplay(hydraulic, drawing, progress);
+  },
+  onObjectiveComplete: ({ type, shape }) => {
+    if (type === "drawing") {
+      showObjectiveSuccess(`Drawing complete: ${capitalize(shape)}`);
+    } else if (type === "hydraulic") {
+      showObjectiveSuccess("Hydraulic objective complete");
+    }
+  },
   onStatsChange: ({ moves, filledBasins, totalBasins }) => {
     document.getElementById("hud-moves").textContent = moves;
     document.getElementById("hud-basins").textContent = `${filledBasins} / ${totalBasins}`;
@@ -86,6 +96,35 @@ function updateProgressBadges() {
   document.getElementById("levels-progress-pill").textContent = `${completed} / ${PHASES.length}`;
 }
 
+function capitalize(value) {
+  if (!value) return "Shape";
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function updateObjectiveDisplay(hydraulic, drawing, drawingProgress = 0) {
+  const hydraulicLabel = document.getElementById("objective-hydraulic");
+  const drawingLabel = document.getElementById("objective-drawing");
+  const progressBar = document.getElementById("objective-progress-bar");
+  hydraulicLabel.textContent = `${hydraulic ? "●" : "○"} Hydraulic: ${hydraulic ? "Completed" : "Not completed"}`;
+  hydraulicLabel.classList.toggle("complete", Boolean(hydraulic));
+  drawingLabel.textContent = `${drawing ? "●" : "○"} Drawing: ${drawing ? "Completed" : `${Math.round(drawingProgress * 100)}% traced`}`;
+  drawingLabel.classList.toggle("complete", Boolean(drawing));
+  const progress = (hydraulic ? 0.5 : 0) + (drawing ? 0.5 : drawingProgress * 0.5);
+  progressBar.style.width = `${Math.round(progress * 100)}%`;
+}
+
+function showObjectiveSuccess(message) {
+  const toast = document.getElementById("objective-success");
+  toast.querySelector("strong").textContent = message;
+  toast.classList.add("visible");
+  if (window.objectiveToastTimer) {
+    clearTimeout(window.objectiveToastTimer);
+  }
+  window.objectiveToastTimer = setTimeout(() => {
+    toast.classList.remove("visible");
+  }, 2200);
+}
+
 function renderLevelsGrid() {
   const grid = document.getElementById("levels-grid");
   grid.innerHTML = "";
@@ -143,11 +182,15 @@ function startPhase(index) {
   document.getElementById("game-start-overlay").classList.remove("hidden");
   document.getElementById("game-pause-overlay").classList.add("hidden");
   document.getElementById("btn-game-start").textContent = "▶ Start";
+  document.getElementById("objective-title").textContent = phase.objective.title;
+  document.getElementById("objective-description").textContent =
+    `${phase.objective.hydraulic}. ${phase.objective.description}`;
+  updateObjectiveDisplay(false, false, 0);
   drawingToggle.setAttribute("aria-pressed", "true");
   drawingToggle.textContent = "✎ On";
   game.setDrawingEnabled(true);
-  shapeTemplate.value = "free";
-  game.setShapeTemplate("free");
+  shapeTemplate.value = phase.objective.shape;
+  game.setShapeTemplate(phase.objective.shape);
   setGameStatus("ready");
 
   showScreen("game");
@@ -201,8 +244,9 @@ function restartPhase() {
   document.getElementById("game-start-overlay").classList.add("hidden");
   document.getElementById("btn-game-start").textContent = "Ⅱ Pause";
   game.restart();
-  shapeTemplate.value = "free";
-  game.setShapeTemplate("free");
+  const objectiveShape = PHASES[currentPhaseIndex].objective.shape;
+  shapeTemplate.value = objectiveShape;
+  game.setShapeTemplate(objectiveShape);
   setGameStatus("running");
   sound.playGateToggle(false);
 }

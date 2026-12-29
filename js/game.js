@@ -28,6 +28,13 @@ export class HydraGame {
     this.pantoTracePosition = null;
     this.pantoTraceTarget = null;
     this.shapeTemplate = "free";
+    this.objective = null;
+    this.objectiveDrawingComplete = false;
+    this.objectiveHydraulicComplete = false;
+    this.phaseCompletionCalled = false;
+    this.objectiveEvalCooldown = 0;
+    this.objectiveSuccessTimer = null;
+    this.objectiveEvalCooldown = 0;
     this.movementSensitivity = 1;
     this.mousePreviousPoint = null;
     this.smoothPointerTarget = null;
@@ -114,7 +121,11 @@ export class HydraGame {
     this.strokes = [];
     this.currentStroke = null;
     this.lastDrawingPoint = null;
-    this.shapeTemplate = "free";
+    this.objective = phaseData.objective || null;
+    this.shapeTemplate = this.objective?.shape || "free";
+    this.objectiveDrawingComplete = false;
+    this.objectiveHydraulicComplete = false;
+    this.phaseCompletionCalled = false;
     this.moves = 0;
     this.won = false;
     this.started = false;
@@ -494,16 +505,139 @@ export class HydraGame {
     });
   }
 
+  _getObjectiveGuideSamples() {
+    const guide = this._getShapeGuide();
+    if (!guide) return [];
+    const samples = [];
+    if (guide.type === "circle") {
+      for (let i = 0; i < 64; i += 1) {
+        const angle = (Math.PI * 2 * i) / 64;
+        samples.push({
+          x: guide.center.x + Math.cos(angle) * guide.radius,
+          y: guide.center.y + Math.sin(angle) * guide.radius,
+        });
+      }
+    } else if (guide.type === "triangle") {
+      const corners = [...guide.points, guide.points[0]];
+      for (let side = 0; side < 3; side += 1) {
+        for (let i = 0; i < 16; i += 1) {
+          const t = i / 15;
+          samples.push({
+            x: corners[side].x + (corners[side + 1].x - corners[side].x) * t,
+            y: corners[side].y + (corners[side + 1].y - corners[side].y) * t,
+          });
+        }
+      }
+    } else {
+      const corners = [
+        { x: guide.x, y: guide.y },
+        { x: guide.x + guide.width, y: guide.y },
+        { x: guide.x + guide.width, y: guide.y + guide.height },
+        { x: guide.x, y: guide.y + guide.height },
+        { x: guide.x, y: guide.y },
+      ];
+      for (let side = 0; side < 4; side += 1) {
+        for (let i = 0; i < 16; i += 1) {
+          const t = i / 15;
+          samples.push({
+            x: corners[side].x + (corners[side + 1].x - corners[side].x) * t,
+            y: corners[side].y + (corners[side + 1].y - corners[side].y) * t,
+          });
+        }
+      }
+    }
+    return samples;
+  }
+
+  _evaluateShapeObjective() {
+    if (!this.objective || this.objectiveDrawingComplete) return;
+    if (this.shapeTemplate !== this.objective.shape) {
+      this.callbacks.onObjectiveChange?.({
+        hydraulic: this.objectiveHydraulicComplete,
+        drawing: false,
+        progress: 0,
+        shape: this.objective.shape,
+      });
+      return;
+    }
+
+    const strokePoints = [...this.strokes, this.currentStroke].flatMap(
+      (stroke) => stroke || []
+    );
+    if (strokePoints.length < 8) {
+      this.callbacks.onObjectiveChange?.({
+        hydraulic: this.objectiveHydraulicComplete,
+        drawing: false,
+        progress: 0,
+        shape: this.objective.shape,
+      });
+      return;
+    }
+
+    const samples = this._getObjectiveGuideSamples();
+    const threshold = Math.max(14, Math.min(26, this.width * 0.032));
+    let covered = 0;
+    for (const sample of samples) {
+      let nearest = Infinity;
+      for (const point of strokePoints) {
+        const distance = Math.hypot(point.x - sample.x, point.y - sample.y);
+        if (distance < nearest) nearest = distance;
+        if (nearest <= threshold) break;
+      }
+      if (nearest <= threshold) covered += 1;
+    }
+    const progress = samples.length ? covered / samples.length : 0;
+    if (progress >= 0.68) {
+      this.objectiveDrawingComplete = true;
+      this.callbacks.onObjectiveChange?.({
+        hydraulic: this.objectiveHydraulicComplete,
+        drawing: true,
+        progress: 1,
+        shape: this.objective.shape,
+      });
+      this.callbacks.onObjectiveComplete?.({
+        type: "drawing",
+        shape: this.objective.shape,
+      });
+      this._tryCompletePhase();
+    } else {
+      this.callbacks.onObjectiveChange?.({
+        hydraulic: this.objectiveHydraulicComplete,
+        drawing: false,
+        progress,
+        shape: this.objective.shape,
+      });
+    }
+  }
+
+  _tryCompletePhase() {
+    if (this.phaseCompletionCalled) return;
+    if (!this.objectiveHydraulicComplete || !this.objectiveDrawingComplete) return;
+    this.phaseCompletionCalled = true;
+    this.won = true;
+    sound.playWin();
+    this.callbacks.onObjectiveComplete?.({
+      type: "phase",
+      shape: this.objective?.shape,
+    });
+    this.callbacks.onWin?.({ moves: this.moves });
+  }
+
   _checkWin() {
     const allFilled = this.phase.basins.every((b) => this.flowNodes.has(b));
     if (allFilled && !this.won) {
-      this.won = true;
-      sound.playWin();
-      setTimeout(() => {
-        if (this.won) {
-          this.callbacks.onWin({ moves: this.moves });
-        }
-      }, 450);
+      this.objectiveHydraulicComplete = true;
+      this.callbacks.onObjectiveChange?.({
+        hydraulic: true,
+        drawing: this.objectiveDrawingComplete,
+        progress: this.objectiveDrawingComplete ? 1 : 0,
+        shape: this.objective?.shape,
+      });
+      this.callbacks.onObjectiveComplete?.({
+        type: "hydraulic",
+        shape: this.objective?.shape,
+      });
+      this._tryCompletePhase();
     }
   }
 
@@ -840,6 +974,7 @@ export class HydraGame {
     }
     this.currentStroke = null;
     this.lastDrawingPoint = null;
+    this._evaluateShapeObjective();
   }
 
   _sampleDrawingPointer() {
@@ -862,6 +997,12 @@ export class HydraGame {
 
   _update(dt) {
     if (!this.phase) return;
+    if (this.objectiveEvalCooldown > 0) {
+      this.objectiveEvalCooldown = Math.max(0, this.objectiveEvalCooldown - dt);
+    } else if (!this.objectiveDrawingComplete) {
+      this.objectiveEvalCooldown = 0.12;
+      this._evaluateShapeObjective();
+    }
     if (this.collisionCooldown > 0) {
       this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
     }

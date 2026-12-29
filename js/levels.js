@@ -6,13 +6,30 @@ export const LEVEL_METADATA = [
 ];
 
 function createPhase(level, phase, title, config) {
+  const globalIndex = (level - 1) * 5 + phase;
+  const shapeNames = ["circle", "square", "rectangle", "triangle"];
+  const shapeTitles = {
+    circle: "Trace the Circle",
+    square: "Trace the Square",
+    rectangle: "Trace the Rectangle",
+    triangle: "Trace the Triangle",
+  };
+  const requiredShape = config.objective?.requiredShape ||
+    shapeNames[(globalIndex + level - 2) % shapeNames.length];
   return {
     id: `${level}-${phase}`,
-    globalIndex: (level - 1) * 5 + phase,
+    globalIndex,
     level,
     phase,
     title,
     ...config,
+    objective: {
+      hydraulic: "Fill every hydraulic basin",
+      shape: requiredShape,
+      title: config.objective?.title || shapeTitles[requiredShape],
+      description: config.objective?.description ||
+        `Select ${requiredShape} and trace its guide with the drawing pointer.`,
+    },
   };
 }
 
