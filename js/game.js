@@ -15,10 +15,15 @@ export class HydraGame {
     this.rafId = null;
     this.hoverTarget = null;
     this.draggingPanto = false;
+    this.controlKeys.clear();
+    this.controlFlash = 0;
+    this.controlKeys = new Set();
+    this.controlFlash = 0;
 
     this.flowNodes = new Set();
     this.flowEdges = new Set();
     this.pantoAnimT = 0; // 0..1 interpolation between panto positions
+    this.pantoTargetT = 0;
 
     this.particles = Array.from({ length: 70 }, () => ({
       t: Math.random(),
@@ -55,6 +60,7 @@ export class HydraGame {
 
     if (this.phase.pantograph) {
       this.pantoAnimT = this.phase.pantograph.activeIndex;
+      this.pantoTargetT = this.phase.pantograph.activeIndex;
       this._syncPantographGates();
     }
 
@@ -128,8 +134,11 @@ export class HydraGame {
       if (hit.type === "panto") {
         this.draggingPanto = true;
         if (typeof hit.index === "number") {
+          this.pantoTargetT = hit.index;
+          this.pantoAnimT = hit.index;
           this._setPantographIndex(hit.index);
         }
+        this.controlFlash = 1;
         try {
           this.canvas.setPointerCapture(e.pointerId);
         } catch {
@@ -159,11 +168,42 @@ export class HydraGame {
         const t = lengthSquared
           ? Math.max(0, Math.min(1, ((pos.x - ax) * dx + (pos.y - ay) * dy) / lengthSquared))
           : 0;
-        this.pantoAnimT = t;
-        this._setPantographIndex(t >= 0.5 ? 1 : 0);
+        this.pantoTargetT = t;
+        this.controlFlash = 1;
+        this._setPantographIndex(t >= 0.5 ? 1 : 0, false);
       }
       this.hoverTarget = this._hitTest(pos.x, pos.y);
       this.canvas.style.cursor = this.hoverTarget ? "pointer" : "default";
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!this.phase || !this.started || this.won) return;
+      if (!this.phase.pantograph) return;
+
+      const controlKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", " "];
+      if (!controlKeys.includes(e.key)) return;
+
+      e.preventDefault();
+      this.controlKeys.add(e.key);
+      this.controlFlash = 1;
+
+      if (e.repeat && (e.key === " " || e.key === "Home" || e.key === "End")) {
+        return;
+      }
+
+      if (e.key === "Home") {
+        this.pantoTargetT = 0;
+        this._setPantographIndex(0);
+      } else if (e.key === "End") {
+        this.pantoTargetT = 1;
+        this._setPantographIndex(1);
+      } else if (e.key === " ") {
+        this._togglePantograph();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      this.controlKeys.delete(e.key);
     });
   }
 
@@ -214,11 +254,20 @@ export class HydraGame {
     this._setPantographIndex(this.phase.pantograph.activeIndex === 0 ? 1 : 0);
   }
 
-  _setPantographIndex(index) {
-    if (!this.phase.pantograph || this.phase.pantograph.activeIndex === index) {
+  _setPantographIndex(index, syncTarget = true) {
+    if (!this.phase.pantograph) {
+      return;
+    }
+    if (this.phase.pantograph.activeIndex === index) {
+      if (syncTarget) {
+        this.pantoTargetT = index;
+      }
       return;
     }
     this.phase.pantograph.activeIndex = index;
+    if (syncTarget) {
+      this.pantoTargetT = index;
+    }
     this.moves += 1;
     sound.playPantograph();
     this._syncPantographGates();
@@ -306,6 +355,22 @@ export class HydraGame {
   _update(dt) {
     if (!this.phase) return;
 
+    if (this.controlFlash > 0) {
+      this.controlFlash = Math.max(0, this.controlFlash - dt * 2.5);
+    }
+
+    if (this.phase.pantograph && this.controlKeys.size > 0) {
+      const speed = dt * 0.72;
+      if (this.controlKeys.has("ArrowLeft") || this.controlKeys.has("ArrowDown")) {
+        this.pantoTargetT = Math.max(0, this.pantoTargetT - speed);
+      }
+      if (this.controlKeys.has("ArrowRight") || this.controlKeys.has("ArrowUp")) {
+        this.pantoTargetT = Math.min(1, this.pantoTargetT + speed);
+      }
+      this.controlFlash = 1;
+      this._setPantographIndex(this.pantoTargetT >= 0.5 ? 1 : 0, false);
+    }
+
     // Animate gate sliders
     this.phase.edges.forEach((e) => {
       if (e.gate) {
@@ -316,8 +381,7 @@ export class HydraGame {
 
     // Animate pantograph
     if (this.phase.pantograph) {
-      const target = this.phase.pantograph.activeIndex;
-      this.pantoAnimT += (target - this.pantoAnimT) * Math.min(1, dt * 10);
+      this.pantoAnimT += (this.pantoTargetT - this.pantoAnimT) * Math.min(1, dt * 12);
     }
 
     // Animate water particles
@@ -653,6 +717,16 @@ export class HydraGame {
 
     // Tracing pointer handle
     const isHovered = this.hoverTarget?.type === "panto";
+    if (isHovered || this.controlFlash > 0 || this.draggingPanto) {
+      ctx.save();
+      ctx.globalAlpha = 0.35 + this.controlFlash * 0.65;
+      ctx.strokeStyle = "#75e6ff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(tracing.x, tracing.y, 22 + Math.sin(this.time * 8) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.fillStyle = isHovered ? "#f6d98b" : "#c9973e";
     ctx.strokeStyle = "#fff1b8";
@@ -695,6 +769,9 @@ export class HydraGame {
     ctx.fillText("TRACING", tracing.x, tracing.y + 20);
     ctx.fillStyle = "#75e6ff";
     ctx.fillText("DRAWING", drawing.x, drawing.y + 15);
+    ctx.fillStyle = "rgba(232, 241, 248, 0.72)";
+    ctx.font = "600 9px Segoe UI, sans-serif";
+    ctx.fillText("DRAG POINTER  /  ARROW KEYS", width / 2, height - 14);
     ctx.restore();
   }
 }
