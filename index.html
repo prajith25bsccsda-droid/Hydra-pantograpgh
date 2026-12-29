@@ -65,14 +65,19 @@
     <section id="screen-game" class="screen" aria-label="Gameplay">
       <header class="game-hud">
         <div class="hud-left">
-          <button id="btn-game-levels" class="btn btn-ghost btn-sm">☰ Levels</button>
+          <button id="btn-game-home" class="btn btn-ghost btn-sm" title="Main Menu">⌂ Home</button>
           <div class="hud-title-group">
+            <span class="hud-brand">HYDRA PANTOGRAPH</span>
             <span id="hud-level-name" class="hud-level">Level 1</span>
             <span id="hud-phase-name" class="hud-phase">Phase 1</span>
           </div>
         </div>
 
         <div class="hud-center">
+          <div class="hud-stat">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-value">1000</span>
+          </div>
           <div class="hud-stat">
             <span class="stat-label">Moves</span>
             <span id="hud-moves" class="stat-value">0</span>
@@ -84,6 +89,7 @@
         </div>
 
         <div class="hud-right">
+          <button id="btn-game-start" class="btn btn-primary btn-sm">▶ Start</button>
           <button id="btn-game-reset" class="btn btn-ghost btn-sm" title="Reset Phase (R)">↺ Reset</button>
           <button id="btn-game-help" class="btn btn-ghost btn-sm" title="Instructions">?</button>
           <button id="btn-game-settings" class="btn btn-ghost btn-sm" title="Settings">⚙</button>
@@ -92,6 +98,14 @@
 
       <div class="canvas-wrapper">
         <canvas id="game-canvas"></canvas>
+        <div id="game-start-overlay" class="game-start-overlay">
+          <div class="start-card">
+            <span class="start-kicker">HYDRAULIC CHALLENGE</span>
+            <h2 id="start-phase-title">Phase 1</h2>
+            <p id="start-phase-description">Route the flow and power every basin.</p>
+            <button id="btn-start-phase" class="btn btn-primary">▶ Start Phase</button>
+          </div>
+        </div>
         <div id="game-hint-bar" class="hint-bar">
           Click sluice gates to toggle flow, or drag/click the brass pantograph handle to actuate linked gates.
         </div>

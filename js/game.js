@@ -8,6 +8,7 @@ export class HydraGame {
     this.phase = null;
     this.moves = 0;
     this.won = false;
+    this.started = false;
     this.particlesEnabled = true;
 
     this.time = 0;
@@ -33,10 +34,15 @@ export class HydraGame {
     this.particlesEnabled = enabled;
   }
 
+  begin() {
+    this.started = true;
+  }
+
   loadPhase(phaseData) {
     this.phase = JSON.parse(JSON.stringify(phaseData));
     this.moves = 0;
     this.won = false;
+    this.started = false;
     this.hoverTarget = null;
     this.draggingPanto = false;
 
@@ -114,7 +120,7 @@ export class HydraGame {
     };
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      if (!this.phase || this.won) return;
+      if (!this.phase || !this.started || this.won) return;
       const pos = getPos(e);
       const hit = this._hitTest(pos.x, pos.y);
       if (!hit) return;

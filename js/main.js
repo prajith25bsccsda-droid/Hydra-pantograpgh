@@ -27,6 +27,7 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
   onStatsChange: ({ moves, filledBasins, totalBasins }) => {
     document.getElementById("hud-moves").textContent = moves;
     document.getElementById("hud-basins").textContent = `${filledBasins} / ${totalBasins}`;
+    document.getElementById("hud-score").textContent = Math.max(0, 1000 - moves * 25);
   },
   onWin: ({ moves }) => {
     const phase = PHASES[currentPhaseIndex];
@@ -134,9 +135,20 @@ function startPhase(index) {
 
   document.getElementById("hud-level-name").textContent = lvl.name;
   document.getElementById("hud-phase-name").textContent = `Phase ${phase.phase}: ${phase.title}`;
+  document.getElementById("start-phase-title").textContent = `Phase ${phase.phase}: ${phase.title}`;
+  document.getElementById("start-phase-description").textContent =
+    `Level ${lvl.id} · Fill ${phase.basins.length} ${phase.basins.length === 1 ? "basin" : "basins"} to complete the phase.`;
+  document.getElementById("game-start-overlay").classList.remove("hidden");
+  document.getElementById("btn-game-start").textContent = "▶ Start";
 
   showScreen("game");
   game.loadPhase(phase);
+}
+
+function beginPhase() {
+  document.getElementById("game-start-overlay").classList.add("hidden");
+  document.getElementById("btn-game-start").textContent = "✓ Started";
+  game.begin();
 }
 
 // Navigation Listeners
@@ -152,14 +164,26 @@ document.getElementById("btn-levels-back").addEventListener("click", () => {
   showScreen("menu");
 });
 
-document.getElementById("btn-game-levels").addEventListener("click", () => {
+document.getElementById("btn-game-home").addEventListener("click", () => {
   sound.playClick();
-  showScreen("levels");
+  showScreen("menu");
 });
 
 document.getElementById("btn-game-reset").addEventListener("click", () => {
   sound.playClick();
   game.loadPhase(PHASES[currentPhaseIndex]);
+  document.getElementById("game-start-overlay").classList.remove("hidden");
+  document.getElementById("btn-game-start").textContent = "▶ Start";
+});
+
+document.getElementById("btn-start-phase").addEventListener("click", () => {
+  sound.playClick();
+  beginPhase();
+});
+
+document.getElementById("btn-game-start").addEventListener("click", () => {
+  sound.playClick();
+  beginPhase();
 });
 
 document.getElementById("btn-game-help").addEventListener("click", () => openModal("instructions"));
@@ -170,6 +194,7 @@ document.getElementById("btn-complete-replay").addEventListener("click", () => {
   sound.playClick();
   closeModal("complete");
   game.loadPhase(PHASES[currentPhaseIndex]);
+  beginPhase();
 });
 
 document.getElementById("btn-complete-levels").addEventListener("click", () => {

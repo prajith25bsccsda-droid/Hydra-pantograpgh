@@ -371,21 +371,41 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 20px;
-  background: rgba(13, 29, 44, 0.96);
-  border-bottom: 1px solid rgba(201, 151, 62, 0.35);
+  min-height: 74px;
+  padding: 10px 22px;
+  background: linear-gradient(180deg, rgba(17, 39, 57, 0.98), rgba(10, 27, 41, 0.96));
+  border-bottom: 1px solid rgba(201, 151, 62, 0.42);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
   z-index: 2;
 }
 
 .hud-left, .hud-right, .hud-center {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+}
+
+.hud-left {
+  min-width: 260px;
+}
+
+.hud-right {
+  justify-content: flex-end;
+  min-width: 260px;
 }
 
 .hud-title-group {
   display: flex;
   flex-direction: column;
+}
+
+.hud-brand {
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 2.2px;
+  color: var(--water-cyan);
+  font-weight: 800;
+  margin-bottom: 5px;
 }
 
 .hud-level {
@@ -405,10 +425,12 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 4px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 72px;
+  padding: 7px 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+  border-radius: 10px;
+  border: 1px solid rgba(110, 226, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .stat-label {
@@ -431,23 +453,81 @@ html, body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: 12px;
+  padding: 18px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(43, 196, 243, 0.09), transparent 38%),
+    linear-gradient(135deg, #07111a 0%, #0a1926 100%);
 }
 
 #game-canvas {
   display: block;
+  width: min(1120px, calc(100% - 24px));
+  height: auto;
   max-width: 100%;
-  max-height: 100%;
-  border-radius: 12px;
-  border: 1px solid rgba(201, 151, 62, 0.35);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+  max-height: calc(100% - 36px);
+  border-radius: 16px;
+  border: 1px solid rgba(201, 151, 62, 0.48);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.58),
+    0 0 0 6px rgba(43, 196, 243, 0.025),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   background: #091520;
   cursor: pointer;
 }
 
+.game-start-overlay {
+  position: absolute;
+  inset: 18px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgba(5, 13, 20, 0.72);
+  backdrop-filter: blur(7px);
+  transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.game-start-overlay.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.start-card {
+  width: min(390px, calc(100% - 32px));
+  padding: 28px;
+  text-align: center;
+  border: 1px solid rgba(201, 151, 62, 0.46);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(18, 38, 56, 0.98), rgba(11, 27, 41, 0.98));
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
+}
+
+.start-kicker {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--water-cyan);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2.4px;
+}
+
+.start-card h2 {
+  color: var(--brass-light);
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.start-card p {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 18px;
+}
+
 .hint-bar {
   position: absolute;
-  bottom: 20px;
+  bottom: 28px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(13, 29, 44, 0.88);
@@ -661,10 +741,39 @@ html, body {
 
 @media (max-width: 640px) {
   .game-hud {
-    padding: 8px 12px;
+    min-height: 64px;
+    padding: 8px 10px;
   }
-  .hud-center {
+  .hud-left {
+    min-width: 0;
+  }
+  .hud-right {
+    min-width: 0;
+  }
+  .hud-center,
+  .hud-phase,
+  #btn-game-help,
+  #btn-game-settings {
     display: none;
+  }
+  .hud-brand {
+    font-size: 8px;
+  }
+  .hud-level {
+    max-width: 112px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .canvas-wrapper {
+    padding: 8px;
+  }
+  #game-canvas {
+    width: calc(100% - 8px);
+    max-height: calc(100% - 16px);
+  }
+  .game-start-overlay {
+    inset: 8px;
   }
   .hint-bar {
     display: none;
