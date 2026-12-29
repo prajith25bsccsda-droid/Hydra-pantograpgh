@@ -146,6 +146,8 @@ function startPhase(index) {
   drawingToggle.setAttribute("aria-pressed", "true");
   drawingToggle.textContent = "✎ On";
   game.setDrawingEnabled(true);
+  shapeTemplate.value = "free";
+  game.setShapeTemplate("free");
   setGameStatus("ready");
 
   showScreen("game");
@@ -199,6 +201,8 @@ function restartPhase() {
   document.getElementById("game-start-overlay").classList.add("hidden");
   document.getElementById("btn-game-start").textContent = "Ⅱ Pause";
   game.restart();
+  shapeTemplate.value = "free";
+  game.setShapeTemplate("free");
   setGameStatus("running");
   sound.playGateToggle(false);
 }
@@ -253,6 +257,12 @@ drawingToggle.addEventListener("click", () => {
   drawingToggle.setAttribute("aria-pressed", String(enabled));
   drawingToggle.textContent = enabled ? "✎ On" : "⊘ Off";
   game.setDrawingEnabled(enabled);
+  sound.playClick();
+});
+
+const shapeTemplate = document.getElementById("shape-template");
+shapeTemplate.addEventListener("change", () => {
+  game.setShapeTemplate(shapeTemplate.value);
   sound.playClick();
 });
 

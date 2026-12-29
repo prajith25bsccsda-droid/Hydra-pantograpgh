@@ -24,6 +24,7 @@ export class HydraGame {
     this.lastDrawingPoint = null;
     this.pantoTracePosition = null;
     this.pantoTraceTarget = null;
+    this.shapeTemplate = "free";
 
     this.flowNodes = new Set();
     this.flowEdges = new Set();
@@ -63,6 +64,11 @@ export class HydraGame {
     }
   }
 
+  setShapeTemplate(shape) {
+    const allowed = ["free", "circle", "square", "rectangle", "triangle"];
+    this.shapeTemplate = allowed.includes(shape) ? shape : "free";
+  }
+
   begin() {
     this.started = true;
     this.paused = false;
@@ -94,6 +100,7 @@ export class HydraGame {
     this.strokes = [];
     this.currentStroke = null;
     this.lastDrawingPoint = null;
+    this.shapeTemplate = "free";
     this.moves = 0;
     this.won = false;
     this.started = false;
@@ -480,6 +487,107 @@ export class HydraGame {
     return geometry ? geometry.drawing : null;
   }
 
+  _getShapeGuide() {
+    if (!this.phase || this.shapeTemplate === "free") return null;
+    const center = {
+      x: this.width * 0.68,
+      y: this.height * 0.47,
+    };
+    const scale = Math.min(this.width, this.height);
+    if (this.shapeTemplate === "circle") {
+      return {
+        type: "circle",
+        center,
+        radius: scale * 0.15,
+      };
+    }
+    if (this.shapeTemplate === "square") {
+      const size = scale * 0.26;
+      return {
+        type: "square",
+        x: center.x - size * 0.5,
+        y: center.y - size * 0.5,
+        width: size,
+        height: size,
+      };
+    }
+    if (this.shapeTemplate === "rectangle") {
+      const width = scale * 0.38;
+      const height = scale * 0.22;
+      return {
+        type: "rectangle",
+        x: center.x - width * 0.5,
+        y: center.y - height * 0.5,
+        width,
+        height,
+      };
+    }
+    const size = scale * 0.28;
+    return {
+      type: "triangle",
+      center,
+      radius: size * 0.58,
+      points: [
+        { x: center.x, y: center.y - size * 0.58 },
+        { x: center.x - size * 0.58, y: center.y + size * 0.42 },
+        { x: center.x + size * 0.58, y: center.y + size * 0.42 },
+      ],
+    };
+  }
+
+  _pointToSegmentDistance(point, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (!lengthSquared) return { distance: Math.hypot(point.x - a.x, point.y - a.y), point: a };
+    const t = Math.max(
+      0,
+      Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared)
+    );
+    const projected = { x: a.x + dx * t, y: a.y + dy * t };
+    return {
+      distance: Math.hypot(point.x - projected.x, point.y - projected.y),
+      point: projected,
+    };
+  }
+
+  _snapToShapeGuide(point) {
+    const guide = this._getShapeGuide();
+    if (!guide) return point;
+
+    if (guide.type === "circle") {
+      const dx = point.x - guide.center.x;
+      const dy = point.y - guide.center.y;
+      const distance = Math.max(1, Math.hypot(dx, dy));
+      return {
+        x: guide.center.x + (dx / distance) * guide.radius,
+        y: guide.center.y + (dy / distance) * guide.radius,
+      };
+    }
+
+    let corners;
+    if (guide.type === "triangle") {
+      corners = [...guide.points, guide.points[0]];
+    } else {
+      corners = [
+        { x: guide.x, y: guide.y },
+        { x: guide.x + guide.width, y: guide.y },
+        { x: guide.x + guide.width, y: guide.y + guide.height },
+        { x: guide.x, y: guide.y + guide.height },
+        { x: guide.x, y: guide.y },
+      ];
+    }
+
+    let nearest = null;
+    for (let i = 0; i < corners.length - 1; i += 1) {
+      const candidate = this._pointToSegmentDistance(point, corners[i], corners[i + 1]);
+      if (!nearest || candidate.distance < nearest.distance) {
+        nearest = candidate;
+      }
+    }
+    return nearest ? nearest.point : point;
+  }
+
   _clampTracePosition(point) {
     const geometry = this._getPantographGeometry();
     if (!geometry) return point;
@@ -510,8 +618,8 @@ export class HydraGame {
     const ny = ux;
     const scale = 1.35;
     const drawing = {
-      x: fixed.x + dx * scale,
-      y: fixed.y + dy * scale,
+      x: Math.max(34, Math.min(this.width - 34, fixed.x + dx * scale)),
+      y: Math.max(34, Math.min(this.height - 34, fixed.y + dy * scale)),
     };
     const spread = Math.max(12, Math.min(this.height * 0.075, this.width * 0.034));
 
@@ -560,7 +668,9 @@ export class HydraGame {
 
   _sampleDrawingPointer() {
     if (!this.drawingEnabled || !this.currentStroke || this.paused || this.won) return;
-    const point = this._getDrawingPointerPos();
+    const rawPoint = this._getDrawingPointerPos();
+    if (!rawPoint) return;
+    const point = this._snapToShapeGuide(rawPoint);
     if (!point) return;
 
     if (this.lastDrawingPoint) {
@@ -646,6 +756,40 @@ export class HydraGame {
     });
   }
 
+  _drawShapeGuide() {
+    const guide = this._getShapeGuide();
+    if (!guide) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setLineDash([8, 7]);
+    ctx.strokeStyle = "rgba(117, 230, 255, 0.42)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (guide.type === "circle") {
+      ctx.arc(guide.center.x, guide.center.y, guide.radius, 0, Math.PI * 2);
+    } else if (guide.type === "triangle") {
+      ctx.moveTo(guide.points[0].x, guide.points[0].y);
+      guide.points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+      ctx.closePath();
+    } else {
+      ctx.roundRect(guide.x, guide.y, guide.width, guide.height, 8);
+    }
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(117, 230, 255, 0.72)";
+    ctx.font = "700 9px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(
+      `${guide.type.toUpperCase()} TEMPLATE`,
+      guide.center?.x || guide.x + guide.width * 0.5,
+      (guide.center?.y || guide.y + guide.height * 0.5) -
+        (guide.radius || Math.min(guide.width || 0, guide.height || 0) * 0.58)
+    );
+    ctx.restore();
+  }
+
   _drawStrokes() {
     const ctx = this.ctx;
     const drawPath = (stroke) => {
@@ -696,6 +840,7 @@ export class HydraGame {
       ctx.stroke();
     }
 
+    this._drawShapeGuide();
     this._drawStrokes();
 
     // 2. Pantograph linkage dashed control lines to linked gates
@@ -880,14 +1025,21 @@ export class HydraGame {
     const {
       fixed,
       tracing,
-      drawing,
       upperMiddle,
       lowerMiddle,
       upperTrace,
       lowerTrace,
-      upperDrawing,
-      lowerDrawing,
     } = geometry;
+    const rawDrawing = geometry.drawing;
+    const drawing = this._snapToShapeGuide(rawDrawing);
+    const upperDrawing = {
+      x: drawing.x + geometry.nx * geometry.spread,
+      y: drawing.y + geometry.ny * geometry.spread,
+    };
+    const lowerDrawing = {
+      x: drawing.x - geometry.nx * geometry.spread,
+      y: drawing.y - geometry.ny * geometry.spread,
+    };
 
     const drawRod = (from, to, highlighted = false) => {
       ctx.save();

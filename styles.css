@@ -483,6 +483,26 @@ html, body {
   letter-spacing: 1.4px;
 }
 
+.shape-select {
+  height: 34px;
+  min-width: 116px;
+  border: 1px solid rgba(201, 151, 62, 0.32);
+  border-radius: 8px;
+  background: #102638;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 8px;
+  outline: none;
+  cursor: pointer;
+}
+
+.shape-select:focus {
+  border-color: var(--water-cyan);
+  box-shadow: 0 0 0 2px rgba(43, 196, 243, 0.12);
+}
+
 #game-canvas {
   display: block;
   width: min(1120px, calc(100% - 24px));

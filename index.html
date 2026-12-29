@@ -104,6 +104,13 @@
         <canvas id="game-canvas"></canvas>
         <div class="drawing-toolbar" aria-label="Drawing controls">
           <span class="drawing-toolbar-label">DRAWING</span>
+          <select id="shape-template" class="shape-select" aria-label="Shape template">
+            <option value="free">Freehand</option>
+            <option value="circle">Circle</option>
+            <option value="square">Square</option>
+            <option value="rectangle">Rectangle</option>
+            <option value="triangle">Triangle</option>
+          </select>
           <button id="btn-drawing-toggle" class="btn btn-ghost btn-sm" type="button" aria-pressed="true">✎ On</button>
           <button id="btn-drawing-undo" class="btn btn-ghost btn-sm" type="button">↶ Undo</button>
           <button id="btn-drawing-clear" class="btn btn-ghost btn-sm" type="button">⌫ Clear</button>
