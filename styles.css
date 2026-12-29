@@ -78,6 +78,21 @@ html, body {
   transform: translateY(0);
 }
 
+.screen.active > * {
+  animation: screen-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes screen-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Main Menu */
 #screen-menu {
   align-items: center;
@@ -194,6 +209,18 @@ html, body {
 
 .btn:active {
   transform: scale(0.97);
+}
+
+.btn {
+  will-change: transform;
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-ghost:focus-visible,
+.phase-btn:focus-visible {
+  outline: 2px solid var(--water-glow);
+  outline-offset: 3px;
 }
 
 .btn-primary {
@@ -582,11 +609,36 @@ html, body {
   transform: translate(-50%, 0);
 }
 
+.objective-success.visible span {
+  animation: success-ring 0.6s ease-out;
+}
+
+@keyframes success-ring {
+  0% {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 .objective-failure {
   top: 76px;
   border-color: rgba(224, 90, 90, 0.62);
   background: rgba(70, 25, 30, 0.94);
   color: #ffd8d8;
+  animation: failure-shake 0.34s ease both;
+}
+
+@keyframes failure-shake {
+  0%, 100% { transform: translate(-50%, 0); }
+  25% { transform: translate(calc(-50% - 5px), 0); }
+  75% { transform: translate(calc(-50% + 5px), 0); }
 }
 
 .drawing-toolbar {
@@ -969,6 +1021,30 @@ html, body {
 .complete-card h2 {
   font-size: 24px;
   color: var(--brass-light);
+}
+
+.modal.open .complete-card {
+  animation: complete-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes complete-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.82) translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.complete-emblem {
+  animation: emblem-complete 1.2s ease-in-out infinite;
+}
+
+@keyframes emblem-complete {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.08) rotate(8deg); }
 }
 
 .complete-card p {

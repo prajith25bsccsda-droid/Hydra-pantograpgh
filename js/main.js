@@ -42,6 +42,7 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
   onObjectiveComplete: ({ type, shape }) => {
     if (type === "drawing") {
       showObjectiveSuccess(`Drawing complete: ${capitalize(shape)}`);
+      game.triggerEffect("success");
       sound.playWin();
     } else if (type === "hydraulic") {
       showObjectiveSuccess("Hydraulic objective complete");
@@ -56,6 +57,7 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
   },
   onChallengeFailure: ({ reason }) => {
     showChallengeFailure(reason);
+    game.triggerEffect("failure");
     sound.playFailure();
   },
   onStatsChange: ({ moves, filledBasins, totalBasins }) => {
@@ -97,6 +99,7 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
         ? (phase.level < 5 ? `Level ${phase.level + 1} is now unlocked.` : "All five levels completed.")
         : "All hydraulic basins are powered.";
     document.getElementById("btn-game-start").textContent = "✓ Complete";
+    game.triggerEffect("success");
     setGameStatus("complete");
     const nextBtn = document.getElementById("btn-complete-next");
     nextBtn.style.display = currentPhaseIndex < PHASES.length - 1 ? "inline-flex" : "none";

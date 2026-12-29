@@ -44,6 +44,9 @@ export class HydraGame {
     this.difficulty = "Medium";
     this.mousePreviousPoint = null;
     this.smoothPointerTarget = null;
+    this.effectPulse = 0;
+    this.effectType = null;
+    this.effectParticles = [];
     this.score = 0;
     this.failedAttempts = 0;
     this.challengeAccuracy = 0;
@@ -69,6 +72,28 @@ export class HydraGame {
 
   setParticlesEnabled(enabled) {
     this.particlesEnabled = enabled;
+  }
+
+  triggerEffect(type) {
+    this.effectType = type;
+    this.effectPulse = 1;
+    this.effectParticles = [];
+    if (type === "success" && this.particlesEnabled) {
+      const center = this._getDrawingPointerPos();
+      if (center) {
+        for (let i = 0; i < 18; i += 1) {
+          const angle = (Math.PI * 2 * i) / 18;
+          const speed = 28 + (i % 4) * 12;
+          this.effectParticles.push({
+            x: center.x,
+            y: center.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1,
+          });
+        }
+      }
+    }
   }
 
   setDrawingEnabled(enabled) {
@@ -683,9 +708,6 @@ export class HydraGame {
         this.failedAttempts += 1;
         this.score = Math.max(0, this.score - 75);
         this._notifyScoreChange();
-        this.failedAttempts += 1;
-        this.score = Math.max(0, this.score - 75);
-        this._notifyScoreChange();
         this.challengeFailureCooldown = 1.5;
       }
       return;
@@ -1257,6 +1279,16 @@ export class HydraGame {
 
   _update(dt) {
     if (!this.phase) return;
+    if (this.effectPulse > 0) {
+      this.effectPulse = Math.max(0, this.effectPulse - dt * 1.8);
+    }
+    this.effectParticles.forEach((particle) => {
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vy += 18 * dt;
+      particle.life = Math.max(0, particle.life - dt * 1.35);
+    });
+    this.effectParticles = this.effectParticles.filter((particle) => particle.life > 0);
     if (this.timerRunning && !this.paused && !this.won && !this.phaseCompletionCalled) {
       const before = this.timerRemaining;
       this.timerRemaining = Math.max(0, this.timerRemaining - dt);
@@ -1415,6 +1447,7 @@ export class HydraGame {
       ctx.shadowBlur = 5;
       ctx.beginPath();
       ctx.moveTo(stroke[0].x, stroke[0].y);
+      ctx.globalAlpha = 0.82;
       for (let i = 1; i < stroke.length - 1; i += 1) {
         const midX = (stroke[i].x + stroke[i + 1].x) * 0.5;
         const midY = (stroke[i].y + stroke[i + 1].y) * 0.5;
@@ -1434,6 +1467,32 @@ export class HydraGame {
     if (!this.phase) return;
     const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
+
+    if (this.effectPulse > 0) {
+      const drawing = this._getDrawingPointerPos();
+      if (drawing) {
+        ctx.save();
+        ctx.strokeStyle =
+          this.effectType === "failure"
+            ? `rgba(255, 110, 110, ${this.effectPulse})`
+            : `rgba(110, 226, 255, ${this.effectPulse})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(drawing.x, drawing.y, 18 + (1 - this.effectPulse) * 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    this.effectParticles.forEach((particle) => {
+      ctx.save();
+      ctx.globalAlpha = particle.life;
+      ctx.fillStyle = "#f2c977";
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
 
     if (this.collisionFlash > 0) {
       ctx.save();
