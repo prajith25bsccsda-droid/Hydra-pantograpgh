@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hydra Pantograph — 2D Hydraulic Puzzle</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Animated Background Canvas for Menu & Level Select -->
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+    <!-- MAIN MENU SCREEN -->
+    <section id="screen-menu" class="screen active" aria-label="Main Menu">
+      <div class="menu-container">
+        <div class="title-emblem">
+          <div class="emblem-ring"></div>
+          <span class="emblem-subtitle">HYDRAULIC LINKAGE PUZZLE</span>
+          <h1 class="game-title">HYDRA<br /><span>PANTOGRAPH</span></h1>
+          <p class="game-tagline">Channel the flow. Master the linkage.</p>
+        </div>
+
+        <nav class="menu-buttons" aria-label="Main Navigation">
+          <button id="btn-play" class="btn btn-primary">
+            <span class="btn-icon">▶</span>
+            <span>Play</span>
+          </button>
+          <button id="btn-instructions" class="btn btn-secondary">
+            <span class="btn-icon">?</span>
+            <span>Instructions</span>
+          </button>
+          <button id="btn-settings" class="btn btn-secondary">
+            <span class="btn-icon">⚙</span>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <footer class="menu-footer">
+          <span>4 Levels · 20 Phases</span>
+          <span id="menu-progress-badge">0 / 20 Completed</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- LEVEL SELECTION SCREEN -->
+    <section id="screen-levels" class="screen" aria-label="Level Selection">
+      <header class="top-bar">
+        <button id="btn-levels-back" class="btn btn-ghost">← Main Menu</button>
+        <h2 class="screen-heading">Select Level &amp; Phase</h2>
+        <div class="progress-pill" id="levels-progress-pill">0 / 20</div>
+      </header>
+
+      <div id="levels-grid" class="levels-grid">
+        <!-- Populated dynamically by js/main.js -->
+      </div>
+    </section>
+
+    <!-- GAMEPLAY SCREEN -->
+    <section id="screen-game" class="screen" aria-label="Gameplay">
+      <header class="game-hud">
+        <div class="hud-left">
+          <button id="btn-game-levels" class="btn btn-ghost btn-sm">☰ Levels</button>
+          <div class="hud-title-group">
+            <span id="hud-level-name" class="hud-level">Level 1</span>
+            <span id="hud-phase-name" class="hud-phase">Phase 1</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-stat">
+            <span class="stat-label">Moves</span>
+            <span id="hud-moves" class="stat-value">0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="stat-label">Basins</span>
+            <span id="hud-basins" class="stat-value">0 / 1</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-game-reset" class="btn btn-ghost btn-sm" title="Reset Phase (R)">↺ Reset</button>
+          <button id="btn-game-help" class="btn btn-ghost btn-sm" title="Instructions">?</button>
+          <button id="btn-game-settings" class="btn btn-ghost btn-sm" title="Settings">⚙</button>
+        </div>
+      </header>
+
+      <div class="canvas-wrapper">
+        <canvas id="game-canvas"></canvas>
+        <div id="game-hint-bar" class="hint-bar">
+          Click sluice gates to toggle flow, or drag/click the brass pantograph handle to actuate linked gates.
+        </div>
+      </div>
+    </section>
+
+    <!-- INSTRUCTIONS MODAL -->
+    <div id="modal-instructions" class="modal" role="dialog" aria-modal="true" aria-labelledby="instructions-title">
+      <div class="modal-backdrop"></div>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="instructions-title">How to Play</h2>
+          <button class="btn-close" data-close-modal="modal-instructions" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body instructions-body">
+          <div class="instruction-item">
+            <div class="inst-badge water">💧</div>
+            <div>
+              <h3>1. Route the Hydraulic Flow</h3>
+              <p>Water flows continuously from pressurized <strong>Source</strong> reservoirs through connected <strong>Canals</strong>. Fill every <strong>Target Basin</strong> (waterwheel) to complete the phase.</p>
+            </div>
+          </div>
+          <div class="instruction-item">
+            <div class="inst-badge gate">⛩</div>
+            <div>
+              <h3>2. Toggle Sluice Gates</h3>
+              <p>Click any brass <strong>Sluice Gate</strong> to open or close it. Open gates let water pass; closed gates block flow and redirect pressure.</p>
+            </div>
+          </div>
+          <div class="instruction-item">
+            <div class="inst-badge panto">⚙</div>
+            <div>
+              <h3>3. Master the Pantograph</h3>
+              <p>The articulated <strong>Pantograph Linkage</strong> connects a brass control handle to remote linked gates. Click or drag the handle between its notches to actuate multiple gates in unison.</p>
+            </div>
+          </div>
+          <div class="instruction-item">
+            <div class="inst-badge keys">⌨</div>
+            <div>
+              <h3>Controls</h3>
+              <p><strong>Click / Tap</strong> gates to toggle · <strong>Click / Drag</strong> pantograph handle · Press <strong>R</strong> to reset phase · Press <strong>Esc</strong> to pause/return.</p>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" data-close-modal="modal-instructions">Got It</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="modal-settings" class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-backdrop"></div>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="settings-title">Settings</h2>
+          <button class="btn-close" data-close-modal="modal-settings" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body settings-body">
+          <label class="setting-row">
+            <div>
+              <strong>Sound Effects</strong>
+              <span>Hydraulic clicks, water flow, and completion chimes</span>
+            </div>
+            <input type="checkbox" id="setting-sfx" checked />
+          </label>
+          <label class="setting-row">
+            <div>
+              <strong>Ambient Water Hum</strong>
+              <span>Subtle low-frequency hydraulic ambience</span>
+            </div>
+            <input type="checkbox" id="setting-ambience" />
+          </label>
+          <label class="setting-row">
+            <div>
+              <strong>High-Detail Particles</strong>
+              <span>Extra water droplets and brass sparks</span>
+            </div>
+            <input type="checkbox" id="setting-particles" checked />
+          </label>
+          <div class="setting-row danger-row">
+            <div>
+              <strong>Reset All Progress</strong>
+              <span>Clear completed phases and lock levels</span>
+            </div>
+            <button id="btn-reset-progress" class="btn btn-danger btn-sm">Reset</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" data-close-modal="modal-settings">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE COMPLETE MODAL -->
+    <div id="modal-complete" class="modal" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+      <div class="modal-backdrop"></div>
+      <div class="modal-card complete-card">
+        <div class="complete-emblem">⚙</div>
+        <h2 id="complete-title">Phase Complete!</h2>
+        <p id="complete-subtitle">All hydraulic basins are powered.</p>
+        <div class="complete-stats">
+          <div>
+            <span class="stat-label">Moves</span>
+            <strong id="complete-moves">0</strong>
+          </div>
+          <div>
+            <span class="stat-label">Phase</span>
+            <strong id="complete-phase">1 / 20</strong>
+          </div>
+        </div>
+        <div class="modal-footer complete-actions">
+          <button id="btn-complete-replay" class="btn btn-secondary">Replay</button>
+          <button id="btn-complete-levels" class="btn btn-ghost">Levels</button>
+          <button id="btn-complete-next" class="btn btn-primary">Next Phase →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

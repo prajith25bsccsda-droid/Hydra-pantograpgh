@@ -1,0 +1,267 @@
+import { LEVEL_METADATA, PHASES } from "./levels.js";
+import { loadState, saveState, resetProgress } from "./storage.js";
+import { sound } from "./audio.js";
+import { BackgroundRenderer } from "./bg.js";
+import { HydraGame } from "./game.js";
+
+const state = loadState();
+let currentPhaseIndex = 0; // 0..19
+
+// DOM Elements
+const screens = {
+  menu: document.getElementById("screen-menu"),
+  levels: document.getElementById("screen-levels"),
+  game: document.getElementById("screen-game"),
+};
+
+const modals = {
+  instructions: document.getElementById("modal-instructions"),
+  settings: document.getElementById("modal-settings"),
+  complete: document.getElementById("modal-complete"),
+};
+
+const bgRenderer = new BackgroundRenderer(document.getElementById("bg-canvas"));
+bgRenderer.start();
+
+const game = new HydraGame(document.getElementById("game-canvas"), {
+  onStatsChange: ({ moves, filledBasins, totalBasins }) => {
+    document.getElementById("hud-moves").textContent = moves;
+    document.getElementById("hud-basins").textContent = `${filledBasins} / ${totalBasins}`;
+  },
+  onWin: ({ moves }) => {
+    const phase = PHASES[currentPhaseIndex];
+    if (!state.completedPhases.includes(phase.id)) {
+      state.completedPhases.push(phase.id);
+    }
+    if (phase.globalIndex >= state.unlockedCount && state.unlockedCount < PHASES.length) {
+      state.unlockedCount = phase.globalIndex + 1;
+    }
+    saveState(state);
+    updateProgressBadges();
+
+    document.getElementById("complete-moves").textContent = moves;
+    document.getElementById("complete-phase").textContent = `${phase.globalIndex} / ${PHASES.length}`;
+    const nextBtn = document.getElementById("btn-complete-next");
+    nextBtn.style.display = currentPhaseIndex < PHASES.length - 1 ? "inline-flex" : "none";
+    openModal("complete");
+  },
+});
+
+function showScreen(name) {
+  Object.entries(screens).forEach(([key, el]) => {
+    el.classList.toggle("active", key === name);
+  });
+  if (name === "game") {
+    bgRenderer.stop();
+    game.resize();
+    game.start();
+  } else {
+    game.stop();
+    bgRenderer.start();
+  }
+  if (name === "levels") {
+    renderLevelsGrid();
+  }
+}
+
+function openModal(name) {
+  sound.playClick();
+  modals[name].classList.add("open");
+}
+
+function closeModal(name) {
+  modals[name].classList.remove("open");
+}
+
+function closeAllModals() {
+  Object.keys(modals).forEach(closeModal);
+}
+
+function updateProgressBadges() {
+  const completed = state.completedPhases.length;
+  document.getElementById("menu-progress-badge").textContent = `${completed} / ${PHASES.length} Completed`;
+  document.getElementById("levels-progress-pill").textContent = `${completed} / ${PHASES.length}`;
+}
+
+function renderLevelsGrid() {
+  const grid = document.getElementById("levels-grid");
+  grid.innerHTML = "";
+
+  LEVEL_METADATA.forEach((lvl) => {
+    const card = document.createElement("div");
+    card.className = "level-card";
+
+    const header = document.createElement("div");
+    header.className = "level-card-header";
+    header.innerHTML = `
+      <span class="level-card-title">${lvl.name}</span>
+      <span class="level-card-sub">${lvl.subtitle}</span>
+    `;
+    card.appendChild(header);
+
+    const row = document.createElement("div");
+    row.className = "phases-row";
+
+    const levelPhases = PHASES.filter((p) => p.level === lvl.id);
+    levelPhases.forEach((phase) => {
+      const btn = document.createElement("button");
+      const isCompleted = state.completedPhases.includes(phase.id);
+      const isUnlocked = phase.globalIndex <= state.unlockedCount;
+
+      btn.className = `phase-btn ${isCompleted ? "completed" : ""} ${!isUnlocked ? "locked" : ""}`;
+      btn.disabled = !isUnlocked;
+      btn.title = isUnlocked ? `${phase.title}` : "Complete previous phase to unlock";
+      btn.innerHTML = `
+        <span>${phase.phase}</span>
+        <span class="phase-status">${isCompleted ? "✓" : isUnlocked ? "▶" : "🔒"}</span>
+      `;
+      btn.addEventListener("click", () => {
+        sound.playClick();
+        startPhase(phase.globalIndex - 1);
+      });
+      row.appendChild(btn);
+    });
+
+    card.appendChild(row);
+    grid.appendChild(card);
+  });
+}
+
+function startPhase(index) {
+  currentPhaseIndex = index;
+  const phase = PHASES[index];
+  const lvl = LEVEL_METADATA.find((l) => l.id === phase.level);
+
+  document.getElementById("hud-level-name").textContent = lvl.name;
+  document.getElementById("hud-phase-name").textContent = `Phase ${phase.phase}: ${phase.title}`;
+
+  showScreen("game");
+  game.loadPhase(phase);
+}
+
+// Navigation Listeners
+document.getElementById("btn-play").addEventListener("click", () => {
+  sound.playClick();
+  showScreen("levels");
+});
+
+document.getElementById("btn-instructions").addEventListener("click", () => openModal("instructions"));
+document.getElementById("btn-settings").addEventListener("click", () => openModal("settings"));
+document.getElementById("btn-levels-back").addEventListener("click", () => {
+  sound.playClick();
+  showScreen("menu");
+});
+
+document.getElementById("btn-game-levels").addEventListener("click", () => {
+  sound.playClick();
+  showScreen("levels");
+});
+
+document.getElementById("btn-game-reset").addEventListener("click", () => {
+  sound.playClick();
+  game.loadPhase(PHASES[currentPhaseIndex]);
+});
+
+document.getElementById("btn-game-help").addEventListener("click", () => openModal("instructions"));
+document.getElementById("btn-game-settings").addEventListener("click", () => openModal("settings"));
+
+// Complete Modal Listeners
+document.getElementById("btn-complete-replay").addEventListener("click", () => {
+  sound.playClick();
+  closeModal("complete");
+  game.loadPhase(PHASES[currentPhaseIndex]);
+});
+
+document.getElementById("btn-complete-levels").addEventListener("click", () => {
+  sound.playClick();
+  closeModal("complete");
+  showScreen("levels");
+});
+
+document.getElementById("btn-complete-next").addEventListener("click", () => {
+  sound.playClick();
+  closeModal("complete");
+  if (currentPhaseIndex < PHASES.length - 1) {
+    startPhase(currentPhaseIndex + 1);
+  }
+});
+
+// Modal Close Buttons & Backdrops
+document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    sound.playClick();
+    closeModal(btn.getAttribute("data-close-modal").replace("modal-", ""));
+  });
+});
+
+document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+  backdrop.addEventListener("click", () => {
+    closeAllModals();
+  });
+});
+
+// Settings Controls
+const sfxCheckbox = document.getElementById("setting-sfx");
+const ambienceCheckbox = document.getElementById("setting-ambience");
+const particlesCheckbox = document.getElementById("setting-particles");
+
+sfxCheckbox.checked = state.settings.sfx;
+ambienceCheckbox.checked = state.settings.ambience;
+particlesCheckbox.checked = state.settings.particles;
+
+sound.setSfx(state.settings.sfx);
+sound.setAmbience(state.settings.ambience);
+game.setParticlesEnabled(state.settings.particles);
+
+sfxCheckbox.addEventListener("change", (e) => {
+  state.settings.sfx = e.target.checked;
+  sound.setSfx(state.settings.sfx);
+  saveState(state);
+});
+
+ambienceCheckbox.addEventListener("change", (e) => {
+  state.settings.ambience = e.target.checked;
+  sound.setAmbience(state.settings.ambience);
+  saveState(state);
+});
+
+particlesCheckbox.addEventListener("change", (e) => {
+  state.settings.particles = e.target.checked;
+  game.setParticlesEnabled(state.settings.particles);
+  saveState(state);
+});
+
+document.getElementById("btn-reset-progress").addEventListener("click", () => {
+  if (confirm("Reset all completed phases and lock levels?")) {
+    resetProgress(state);
+    updateProgressBadges();
+    renderLevelsGrid();
+    closeModal("settings");
+  }
+});
+
+// Keyboard Shortcuts
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const openModalEl = document.querySelector(".modal.open");
+    if (openModalEl) {
+      closeAllModals();
+    } else if (screens.game.classList.contains("active")) {
+      showScreen("levels");
+    }
+  } else if ((e.key === "r" || e.key === "R") && screens.game.classList.contains("active")) {
+    if (!document.querySelector(".modal.open")) {
+      game.loadPhase(PHASES[currentPhaseIndex]);
+    }
+  }
+});
+
+window.addEventListener("resize", () => {
+  bgRenderer.resize();
+  if (screens.game.classList.contains("active")) {
+    game.resize();
+  }
+});
+
+// Init
+updateProgressBadges();
