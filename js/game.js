@@ -22,6 +22,8 @@ export class HydraGame {
     this.strokes = [];
     this.currentStroke = null;
     this.lastDrawingPoint = null;
+    this.pantoTracePosition = null;
+    this.pantoTraceTarget = null;
 
     this.flowNodes = new Set();
     this.flowEdges = new Set();
@@ -98,6 +100,7 @@ export class HydraGame {
     this.paused = false;
     this.hoverTarget = null;
     this.draggingPanto = false;
+    this.controlKeys.clear();
 
     // Initialize gate animation states
     this.phase.edges.forEach((e) => {
@@ -109,6 +112,14 @@ export class HydraGame {
     if (this.phase.pantograph) {
       this.pantoAnimT = this.phase.pantograph.activeIndex;
       this.pantoTargetT = this.phase.pantograph.activeIndex;
+      const p = this.phase.pantograph;
+      const p0 = p.positions[0];
+      const p1 = p.positions[1];
+      this.pantoTracePosition = {
+        x: (p0.x + (p1.x - p0.x) * this.pantoAnimT) * this.width,
+        y: (p0.y + (p1.y - p0.y) * this.pantoAnimT) * this.height,
+      };
+      this.pantoTraceTarget = { ...this.pantoTracePosition };
       this._syncPantographGates();
     }
 
@@ -150,6 +161,11 @@ export class HydraGame {
           point.x = point.x * scaleX;
           point.y = point.y * scaleY;
         });
+      }
+      if (this.pantoTracePosition) {
+        this.pantoTracePosition.x *= scaleX;
+        this.pantoTracePosition.y *= scaleY;
+        this.pantoTraceTarget = { ...this.pantoTracePosition };
       }
     }
     this.canvas.style.width = `${this.width}px`;
@@ -203,6 +219,13 @@ export class HydraGame {
         if (typeof hit.index === "number") {
           this.pantoTargetT = hit.index;
           this.pantoAnimT = hit.index;
+          const notch = this.phase.pantograph.positions[hit.index];
+          const target = this._clampTracePosition({
+            x: notch.x * this.width,
+            y: notch.y * this.height,
+          });
+          this.pantoTracePosition = target;
+          this.pantoTraceTarget = { ...target };
           this._setPantographIndex(hit.index);
         }
         this.controlFlash = 1;
@@ -225,18 +248,20 @@ export class HydraGame {
       if (!this.phase || this.paused) return;
       const pos = getPos(e);
       if (this.draggingPanto && this.phase.pantograph) {
-        const [p0, p1] = this.phase.pantograph.positions;
-        const ax = p0.x * this.width;
-        const ay = p0.y * this.height;
-        const bx = p1.x * this.width;
-        const by = p1.y * this.height;
-        const dx = bx - ax;
-        const dy = by - ay;
-        const lengthSquared = dx * dx + dy * dy;
-        const t = lengthSquared
-          ? Math.max(0, Math.min(1, ((pos.x - ax) * dx + (pos.y - ay) * dy) / lengthSquared))
-          : 0;
-        this.pantoTargetT = t;
+        const trace = this._clampTracePosition(pos);
+        this.pantoTraceTarget = trace;
+        const geometry = this._getPantographGeometry();
+        if (geometry) {
+          const track = this.phase.pantograph.positions;
+          const p0 = { x: track[0].x * this.width, y: track[0].y * this.height };
+          const p1 = { x: track[1].x * this.width, y: track[1].y * this.height };
+          const dx = p1.x - p0.x;
+          const dy = p1.y - p0.y;
+          const lengthSquared = dx * dx + dy * dy;
+          this.pantoTargetT = lengthSquared
+            ? Math.max(0, Math.min(1, ((trace.x - p0.x) * dx + (trace.y - p0.y) * dy) / lengthSquared))
+            : 0;
+        }
         this.controlFlash = 1;
         this._setPantographIndex(t >= 0.5 ? 1 : 0, false);
       }
@@ -264,9 +289,23 @@ export class HydraGame {
 
       if (e.key === "Home") {
         this.pantoTargetT = 0;
+        const notch = this.phase.pantograph.positions[0];
+        const target = this._clampTracePosition({
+          x: notch.x * this.width,
+          y: notch.y * this.height,
+        });
+        this.pantoTracePosition = target;
+        this.pantoTraceTarget = { ...target };
         this._setPantographIndex(0);
       } else if (e.key === "End") {
         this.pantoTargetT = 1;
+        const notch = this.phase.pantograph.positions[1];
+        const target = this._clampTracePosition({
+          x: notch.x * this.width,
+          y: notch.y * this.height,
+        });
+        this.pantoTracePosition = target;
+        this.pantoTraceTarget = { ...target };
         this._setPantographIndex(1);
       } else if (e.key === " ") {
         this._togglePantograph();
@@ -425,6 +464,8 @@ export class HydraGame {
   }
 
   _getPantoHandlePos() {
+    if (this.pantoTracePosition) return this.pantoTracePosition;
+
     const p = this.phase.pantograph;
     const p0 = p.positions[0];
     const p1 = p.positions[1];
@@ -435,15 +476,69 @@ export class HydraGame {
   }
 
   _getDrawingPointerPos() {
-    if (!this.phase?.pantograph) return null;
-    const fixed = {
-      x: this.phase.pantograph.anchor.x * this.width,
-      y: this.phase.pantograph.anchor.y * this.height,
-    };
-    const tracing = this._getPantoHandlePos();
+    const geometry = this._getPantographGeometry();
+    return geometry ? geometry.drawing : null;
+  }
+
+  _clampTracePosition(point) {
+    const geometry = this._getPantographGeometry();
+    if (!geometry) return point;
+    const fixed = geometry.fixed;
+    const scale = 1.35;
+    const margin = 34;
+    const minX = fixed.x + (margin - fixed.x) / scale;
+    const maxX = fixed.x + (this.width - margin - fixed.x) / scale;
+    const minY = fixed.y + (margin - fixed.y) / scale;
+    const maxY = fixed.y + (this.height - margin - fixed.y) / scale;
     return {
-      x: Math.max(34, Math.min(this.width - 34, fixed.x + (tracing.x - fixed.x) * 1.42)),
-      y: Math.max(34, Math.min(this.height - 34, fixed.y + (tracing.y - fixed.y) * 1.42)),
+      x: Math.max(minX, Math.min(maxX, point.x)),
+      y: Math.max(minY, Math.min(maxY, point.y)),
+    };
+  }
+
+  _getPantographGeometry() {
+    if (!this.phase?.pantograph) return null;
+    const p = this.phase.pantograph;
+    const fixed = { x: p.anchor.x * this.width, y: p.anchor.y * this.height };
+    const tracing = this._getPantoHandlePos();
+    const dx = tracing.x - fixed.x;
+    const dy = tracing.y - fixed.y;
+    const distance = Math.max(1, Math.hypot(dx, dy));
+    const ux = dx / distance;
+    const uy = dy / distance;
+    const nx = -uy;
+    const ny = ux;
+    const scale = 1.35;
+    const drawing = {
+      x: fixed.x + dx * scale,
+      y: fixed.y + dy * scale,
+    };
+    const spread = Math.max(12, Math.min(this.height * 0.075, this.width * 0.034));
+
+    return {
+      fixed,
+      tracing,
+      drawing,
+      dx,
+      dy,
+      distance,
+      ux,
+      uy,
+      nx,
+      ny,
+      spread,
+      upperMiddle: {
+        x: fixed.x + dx * 0.5 + nx * spread,
+        y: fixed.y + dy * 0.5 + ny * spread,
+      },
+      lowerMiddle: {
+        x: fixed.x + dx * 0.5 - nx * spread,
+        y: fixed.y + dy * 0.5 - ny * spread,
+      },
+      upperTrace: { x: tracing.x + nx * spread, y: tracing.y + ny * spread },
+      lowerTrace: { x: tracing.x - nx * spread, y: tracing.y - ny * spread },
+      upperDrawing: { x: drawing.x + nx * spread, y: drawing.y + ny * spread },
+      lowerDrawing: { x: drawing.x - nx * spread, y: drawing.y - ny * spread },
     };
   }
 
@@ -493,12 +588,33 @@ export class HydraGame {
 
     if (this.phase.pantograph && this.controlKeys.size > 0) {
       const speed = dt * 0.72;
-      if (this.controlKeys.has("ArrowLeft") || this.controlKeys.has("ArrowDown")) {
-        this.pantoTargetT = Math.max(0, this.pantoTargetT - speed);
+      if (!this.pantoTraceTarget) {
+        this.pantoTraceTarget = { ...this._getPantoHandlePos() };
       }
-      if (this.controlKeys.has("ArrowRight") || this.controlKeys.has("ArrowUp")) {
-        this.pantoTargetT = Math.min(1, this.pantoTargetT + speed);
+      if (this.controlKeys.has("ArrowLeft")) {
+        this.pantoTraceTarget.x -= speed * this.width * 0.22;
       }
+      if (this.controlKeys.has("ArrowRight")) {
+        this.pantoTraceTarget.x += speed * this.width * 0.22;
+      }
+      if (this.controlKeys.has("ArrowUp")) {
+        this.pantoTraceTarget.y -= speed * this.height * 0.22;
+      }
+      if (this.controlKeys.has("ArrowDown")) {
+        this.pantoTraceTarget.y += speed * this.height * 0.22;
+      }
+      this.pantoTraceTarget = this._clampTracePosition(this.pantoTraceTarget);
+      const track = this.phase.pantograph.positions;
+      const p0 = { x: track[0].x * this.width, y: track[0].y * this.height };
+      const p1 = { x: track[1].x * this.width, y: track[1].y * this.height };
+      const tx = p1.x - p0.x;
+      const ty = p1.y - p0.y;
+      const trackLengthSquared = tx * tx + ty * ty;
+      this.pantoTargetT = trackLengthSquared
+        ? Math.max(0, Math.min(1,
+          ((this.pantoTraceTarget.x - p0.x) * tx +
+            (this.pantoTraceTarget.y - p0.y) * ty) / trackLengthSquared))
+        : 0;
       this.controlFlash = 1;
       this._setPantographIndex(this.pantoTargetT >= 0.5 ? 1 : 0, false);
     }
@@ -514,6 +630,13 @@ export class HydraGame {
     // Animate pantograph
     if (this.phase.pantograph) {
       this.pantoAnimT += (this.pantoTargetT - this.pantoAnimT) * Math.min(1, dt * 12);
+      if (this.pantoTracePosition && this.pantoTraceTarget) {
+        const traceEase = Math.min(1, dt * 12);
+        this.pantoTracePosition.x +=
+          (this.pantoTraceTarget.x - this.pantoTracePosition.x) * traceEase;
+        this.pantoTracePosition.y +=
+          (this.pantoTraceTarget.y - this.pantoTracePosition.y) * traceEase;
+      }
       this._sampleDrawingPointer();
     }
 
@@ -752,29 +875,19 @@ export class HydraGame {
   _drawPantograph() {
     const { ctx, width, height } = this;
     const p = this.phase.pantograph;
-    const fixed = { x: p.anchor.x * width, y: p.anchor.y * height };
-    const tracing = this._getPantoHandlePos();
-
-    const dx = tracing.x - fixed.x;
-    const dy = tracing.y - fixed.y;
-    const distance = Math.max(1, Math.hypot(dx, dy));
-    const ux = dx / distance;
-    const uy = dy / distance;
-    const nx = -uy;
-    const ny = ux;
-    const spread = Math.max(12, Math.min(height * 0.075, width * 0.034));
-
-    const upperMiddle = {
-      x: fixed.x + dx * 0.5 + nx * spread,
-      y: fixed.y + dy * 0.5 + ny * spread,
-    };
-    const lowerMiddle = {
-      x: fixed.x + dx * 0.5 - nx * spread,
-      y: fixed.y + dy * 0.5 - ny * spread,
-    };
-    const upperTrace = { x: tracing.x + nx * spread, y: tracing.y + ny * spread };
-    const lowerTrace = { x: tracing.x - nx * spread, y: tracing.y - ny * spread };
-    const drawing = this._getDrawingPointerPos();
+    const geometry = this._getPantographGeometry();
+    if (!geometry) return;
+    const {
+      fixed,
+      tracing,
+      drawing,
+      upperMiddle,
+      lowerMiddle,
+      upperTrace,
+      lowerTrace,
+      upperDrawing,
+      lowerDrawing,
+    } = geometry;
 
     const drawRod = (from, to, highlighted = false) => {
       ctx.save();
@@ -809,8 +922,12 @@ export class HydraGame {
     drawRod(fixed, lowerMiddle);
     drawRod(lowerMiddle, lowerTrace);
     drawRod(lowerTrace, tracing);
-    drawRod(upperTrace, drawing, true);
-    drawRod(lowerTrace, drawing);
+    drawRod(tracing, upperDrawing);
+    drawRod(tracing, lowerDrawing);
+    drawRod(upperDrawing, drawing, true);
+    drawRod(lowerDrawing, drawing);
+    drawRod(upperMiddle, lowerMiddle);
+    drawRod(upperTrace, lowerTrace);
 
     const drawJoint = (point, radius = 7, active = false) => {
       ctx.save();
@@ -834,7 +951,7 @@ export class HydraGame {
       ctx.restore();
     };
 
-    [upperMiddle, lowerMiddle, upperTrace, lowerTrace].forEach((point) =>
+    [upperMiddle, lowerMiddle, upperTrace, lowerTrace, tracing, upperDrawing, lowerDrawing].forEach((point) =>
       drawJoint(point)
     );
 
