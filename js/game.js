@@ -34,7 +34,7 @@ export class HydraGame {
   }
 
   loadPhase(phaseData) {
-    this.phase = structuredClone(phaseData);
+    this.phase = JSON.parse(JSON.stringify(phaseData));
     this.moves = 0;
     this.won = false;
     this.hoverTarget = null;

@@ -1,0 +1,9 @@
+{
+  "name": "hydra-pantograph",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A hydraulic linkage puzzle game built with HTML, CSS, and JavaScript.",
+  "scripts": {
+    "start": "python -m http.server 8080"
+  }
+}

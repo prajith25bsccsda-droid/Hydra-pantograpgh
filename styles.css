@@ -20,6 +20,19 @@
   padding: 0;
 }
 
+.noscript-message {
+  position: fixed;
+  inset: 16px;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-brass);
+  border-radius: 12px;
+  background: var(--bg-panel);
+  color: var(--text-main);
+  font-weight: 700;
+}
+
 html, body {
   width: 100%;
   height: 100%;

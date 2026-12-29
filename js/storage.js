@@ -13,7 +13,13 @@ const DEFAULT_STATE = {
 export function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return structuredClone(DEFAULT_STATE);
+    if (!raw) {
+      return {
+        settings: { ...DEFAULT_STATE.settings },
+        completedPhases: [],
+        unlockedCount: DEFAULT_STATE.unlockedCount,
+      };
+    }
     const parsed = JSON.parse(raw);
     return {
       settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
@@ -21,7 +27,11 @@ export function loadState() {
       unlockedCount: typeof parsed.unlockedCount === "number" ? Math.max(1, parsed.unlockedCount) : 1,
     };
   } catch {
-    return structuredClone(DEFAULT_STATE);
+    return {
+      settings: { ...DEFAULT_STATE.settings },
+      completedPhases: [],
+      unlockedCount: DEFAULT_STATE.unlockedCount,
+    };
   }
 }
 
