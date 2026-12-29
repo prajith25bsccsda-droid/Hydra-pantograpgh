@@ -127,7 +127,14 @@ export class HydraGame {
 
       if (hit.type === "panto") {
         this.draggingPanto = true;
-        this._togglePantograph();
+        if (typeof hit.index === "number") {
+          this._setPantographIndex(hit.index);
+        }
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch {
+          // Pointer capture is optional on older browsers.
+        }
       } else if (hit.type === "gate") {
         this._toggleGate(hit.edge);
       }
@@ -140,6 +147,21 @@ export class HydraGame {
     this.canvas.addEventListener("pointermove", (e) => {
       if (!this.phase) return;
       const pos = getPos(e);
+      if (this.draggingPanto && this.phase.pantograph) {
+        const [p0, p1] = this.phase.pantograph.positions;
+        const ax = p0.x * this.width;
+        const ay = p0.y * this.height;
+        const bx = p1.x * this.width;
+        const by = p1.y * this.height;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const lengthSquared = dx * dx + dy * dy;
+        const t = lengthSquared
+          ? Math.max(0, Math.min(1, ((pos.x - ax) * dx + (pos.y - ay) * dy) / lengthSquared))
+          : 0;
+        this.pantoAnimT = t;
+        this._setPantographIndex(t >= 0.5 ? 1 : 0);
+      }
       this.hoverTarget = this._hitTest(pos.x, pos.y);
       this.canvas.style.cursor = this.hoverTarget ? "pointer" : "default";
     });
@@ -153,11 +175,12 @@ export class HydraGame {
       if (Math.hypot(mx - hx, my - hy) <= 24) {
         return { type: "panto" };
       }
-      // Also allow clicking the target notch
-      const otherIdx = this.phase.pantograph.activeIndex === 0 ? 1 : 0;
-      const otherPos = this.phase.pantograph.positions[otherIdx];
-      if (Math.hypot(mx - otherPos.x * this.width, my - otherPos.y * this.height) <= 20) {
-        return { type: "panto" };
+      // Allow the tracing pointer to be grabbed from either target notch.
+      for (let index = 0; index < this.phase.pantograph.positions.length; index += 1) {
+        const notch = this.phase.pantograph.positions[index];
+        if (Math.hypot(mx - notch.x * this.width, my - notch.y * this.height) <= 22) {
+          return { type: "panto", index };
+        }
       }
     }
 
@@ -188,7 +211,14 @@ export class HydraGame {
 
   _togglePantograph() {
     if (!this.phase.pantograph) return;
-    this.phase.pantograph.activeIndex = this.phase.pantograph.activeIndex === 0 ? 1 : 0;
+    this._setPantographIndex(this.phase.pantograph.activeIndex === 0 ? 1 : 0);
+  }
+
+  _setPantographIndex(index) {
+    if (!this.phase.pantograph || this.phase.pantograph.activeIndex === index) {
+      return;
+    }
+    this.phase.pantograph.activeIndex = index;
     this.moves += 1;
     sound.playPantograph();
     this._syncPantographGates();
@@ -495,61 +525,176 @@ export class HydraGame {
   _drawPantograph() {
     const { ctx, width, height } = this;
     const p = this.phase.pantograph;
-    const anchor = { x: p.anchor.x * width, y: p.anchor.y * height };
-    const handle = this._getPantoHandlePos();
+    const fixed = { x: p.anchor.x * width, y: p.anchor.y * height };
+    const tracing = this._getPantoHandlePos();
 
-    // Draw notch tracks
+    const dx = tracing.x - fixed.x;
+    const dy = tracing.y - fixed.y;
+    const distance = Math.max(1, Math.hypot(dx, dy));
+    const ux = dx / distance;
+    const uy = dy / distance;
+    const nx = -uy;
+    const ny = ux;
+    const spread = Math.max(12, Math.min(height * 0.075, width * 0.034));
+
+    const upperMiddle = {
+      x: fixed.x + dx * 0.5 + nx * spread,
+      y: fixed.y + dy * 0.5 + ny * spread,
+    };
+    const lowerMiddle = {
+      x: fixed.x + dx * 0.5 - nx * spread,
+      y: fixed.y + dy * 0.5 - ny * spread,
+    };
+    const upperTrace = { x: tracing.x + nx * spread, y: tracing.y + ny * spread };
+    const lowerTrace = { x: tracing.x - nx * spread, y: tracing.y - ny * spread };
+    const drawing = {
+      x: Math.min(width - 34, Math.max(34, fixed.x + dx * 1.42)),
+      y: Math.min(height - 34, Math.max(34, fixed.y + dy * 1.42)),
+    };
+
+    const drawRod = (from, to, highlighted = false) => {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.38)";
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.moveTo(from.x + 2, from.y + 3);
+      ctx.lineTo(to.x + 2, to.y + 3);
+      ctx.stroke();
+
+      ctx.strokeStyle = highlighted ? "#e8bd67" : "#b17a32";
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 237, 184, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y - 2);
+      ctx.lineTo(to.x, to.y - 2);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    // The two rigid parallelogram frames
+    drawRod(fixed, upperMiddle, true);
+    drawRod(upperMiddle, upperTrace);
+    drawRod(upperTrace, tracing);
+    drawRod(fixed, lowerMiddle);
+    drawRod(lowerMiddle, lowerTrace);
+    drawRod(lowerTrace, tracing);
+    drawRod(upperTrace, drawing, true);
+    drawRod(lowerTrace, drawing);
+
+    const drawJoint = (point, radius = 7, active = false) => {
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      ctx.beginPath();
+      ctx.arc(point.x + 2, point.y + 3, radius + 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = active ? "#75e6ff" : "#d8ad58";
+      ctx.strokeStyle = "#fff0b7";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#513512";
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, radius * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    [upperMiddle, lowerMiddle, upperTrace, lowerTrace].forEach((point) =>
+      drawJoint(point)
+    );
+
+    // Fixed pivot pedestal
+    ctx.save();
+    ctx.fillStyle = "#20364a";
+    ctx.strokeStyle = "#c9973e";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(fixed.x - 22, fixed.y + 12, 44, 16, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawJoint(fixed, 10, true);
+
+    // Movable tracing/notch track
     const p0 = { x: p.positions[0].x * width, y: p.positions[0].y * height };
     const p1 = { x: p.positions[1].x * width, y: p.positions[1].y * height };
-    ctx.strokeStyle = "rgba(242, 201, 119, 0.35)";
-    ctx.lineWidth = 6;
+    ctx.save();
+    ctx.strokeStyle = "rgba(242, 201, 119, 0.42)";
+    ctx.lineWidth = 7;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.lineTo(p1.x, p1.y);
     ctx.stroke();
+    ctx.restore();
 
-    [p0, p1].forEach((pt, idx) => {
-      ctx.fillStyle = p.activeIndex === idx ? "#4cd98c" : "#162f46";
+    [p0, p1].forEach((point, index) => {
+      ctx.save();
+      ctx.fillStyle = p.activeIndex === index ? "#75e6ff" : "#153149";
       ctx.strokeStyle = "#f2c977";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 8, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, 9, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
     });
 
-    // Articulated scissor linkage arms
-    const midX = (anchor.x + handle.x) / 2;
-    const midY = (anchor.y + handle.y) / 2 - 38;
-
-    ctx.strokeStyle = "#c9973e";
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(anchor.x, anchor.y);
-    ctx.lineTo(midX, midY);
-    ctx.lineTo(handle.x, handle.y);
-    ctx.stroke();
-
-    // Anchor & elbow pivots
-    [anchor, { x: midX, y: midY }].forEach((pt) => {
-      ctx.fillStyle = "#7d591f";
-      ctx.strokeStyle = "#f2c977";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    });
-
-    // Draggable/clickable brass handle
+    // Tracing pointer handle
     const isHovered = this.hoverTarget?.type === "panto";
-    ctx.fillStyle = isHovered ? "#f2c977" : "#c9973e";
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2.5;
+    ctx.save();
+    ctx.fillStyle = isHovered ? "#f6d98b" : "#c9973e";
+    ctx.strokeStyle = "#fff1b8";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(handle.x, handle.y, 14, 0, Math.PI * 2);
+    ctx.arc(tracing.x, tracing.y, 15, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = "#4d3513";
+    ctx.beginPath();
+    ctx.arc(tracing.x, tracing.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Drawing pointer and nib
+    ctx.save();
+    ctx.fillStyle = "#75e6ff";
+    ctx.strokeStyle = "#dffaff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(drawing.x, drawing.y - 13);
+    ctx.lineTo(drawing.x - 10, drawing.y + 10);
+    ctx.lineTo(drawing.x + 10, drawing.y + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#1b5368";
+    ctx.beginPath();
+    ctx.arc(drawing.x, drawing.y - 1, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.font = "700 9px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#8ea7bd";
+    ctx.fillText("FIXED PIVOT", fixed.x, fixed.y + 34);
+    ctx.fillStyle = "#f2c977";
+    ctx.fillText("TRACING", tracing.x, tracing.y + 20);
+    ctx.fillStyle = "#75e6ff";
+    ctx.fillText("DRAWING", drawing.x, drawing.y + 15);
+    ctx.restore();
   }
 }
