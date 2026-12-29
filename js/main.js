@@ -143,6 +143,9 @@ function startPhase(index) {
   document.getElementById("game-start-overlay").classList.remove("hidden");
   document.getElementById("game-pause-overlay").classList.add("hidden");
   document.getElementById("btn-game-start").textContent = "▶ Start";
+  drawingToggle.setAttribute("aria-pressed", "true");
+  drawingToggle.textContent = "✎ On";
+  game.setDrawingEnabled(true);
   setGameStatus("ready");
 
   showScreen("game");
@@ -242,6 +245,25 @@ document.getElementById("btn-pause-restart").addEventListener("click", restartPh
 document.getElementById("btn-pause-home").addEventListener("click", () => {
   sound.playClick();
   showScreen("menu");
+});
+
+const drawingToggle = document.getElementById("btn-drawing-toggle");
+drawingToggle.addEventListener("click", () => {
+  const enabled = drawingToggle.getAttribute("aria-pressed") !== "true";
+  drawingToggle.setAttribute("aria-pressed", String(enabled));
+  drawingToggle.textContent = enabled ? "✎ On" : "⊘ Off";
+  game.setDrawingEnabled(enabled);
+  sound.playClick();
+});
+
+document.getElementById("btn-drawing-undo").addEventListener("click", () => {
+  game.undoDrawing();
+  sound.playGateToggle(false);
+});
+
+document.getElementById("btn-drawing-clear").addEventListener("click", () => {
+  game.clearDrawing();
+  sound.playGateToggle(false);
 });
 
 document.getElementById("btn-game-help").addEventListener("click", () => openModal("instructions"));

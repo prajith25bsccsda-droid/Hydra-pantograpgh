@@ -18,6 +18,10 @@ export class HydraGame {
     this.draggingPanto = false;
     this.controlKeys = new Set();
     this.controlFlash = 0;
+    this.drawingEnabled = true;
+    this.strokes = [];
+    this.currentStroke = null;
+    this.lastDrawingPoint = null;
 
     this.flowNodes = new Set();
     this.flowEdges = new Set();
@@ -36,6 +40,25 @@ export class HydraGame {
 
   setParticlesEnabled(enabled) {
     this.particlesEnabled = enabled;
+  }
+
+  setDrawingEnabled(enabled) {
+    this.drawingEnabled = Boolean(enabled);
+    if (!enabled) {
+      this._endStroke();
+    }
+  }
+
+  clearDrawing() {
+    this._endStroke();
+    this.strokes = [];
+  }
+
+  undoDrawing() {
+    this._endStroke();
+    if (this.strokes.length > 0) {
+      this.strokes.pop();
+    }
   }
 
   begin() {
@@ -66,6 +89,9 @@ export class HydraGame {
   loadPhase(phaseData) {
     this.phase = JSON.parse(JSON.stringify(phaseData));
     this.originalPhase = JSON.parse(JSON.stringify(phaseData));
+    this.strokes = [];
+    this.currentStroke = null;
+    this.lastDrawingPoint = null;
     this.moves = 0;
     this.won = false;
     this.started = false;
@@ -94,6 +120,8 @@ export class HydraGame {
   resize() {
     const parent = this.canvas.parentElement;
     if (!parent) return;
+    const oldWidth = this.width || 0;
+    const oldHeight = this.height || 0;
     const maxW = Math.max(320, parent.clientWidth - 24);
     const maxH = Math.max(240, parent.clientHeight - 24);
     const targetRatio = 16 / 10;
@@ -108,6 +136,22 @@ export class HydraGame {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.width = Math.floor(w);
     this.height = Math.floor(h);
+    if (oldWidth > 0 && oldHeight > 0 && this.strokes) {
+      const scaleX = this.width / oldWidth;
+      const scaleY = this.height / oldHeight;
+      this.strokes.forEach((stroke) => {
+        stroke.forEach((point) => {
+          point.x = point.x * scaleX;
+          point.y = point.y * scaleY;
+        });
+      });
+      if (this.currentStroke) {
+        this.currentStroke.forEach((point) => {
+          point.x = point.x * scaleX;
+          point.y = point.y * scaleY;
+        });
+      }
+    }
     this.canvas.style.width = `${this.width}px`;
     this.canvas.style.height = `${this.height}px`;
     this.canvas.width = this.width * dpr;
@@ -155,6 +199,7 @@ export class HydraGame {
 
       if (hit.type === "panto") {
         this.draggingPanto = true;
+        this._startStroke();
         if (typeof hit.index === "number") {
           this.pantoTargetT = hit.index;
           this.pantoAnimT = hit.index;
@@ -173,6 +218,7 @@ export class HydraGame {
 
     window.addEventListener("pointerup", () => {
       this.draggingPanto = false;
+      this._endStroke();
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
@@ -208,6 +254,9 @@ export class HydraGame {
       e.preventDefault();
       this.controlKeys.add(e.key);
       this.controlFlash = 1;
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        this._startStroke();
+      }
 
       if (e.repeat && (e.key === " " || e.key === "Home" || e.key === "End")) {
         return;
@@ -226,11 +275,17 @@ export class HydraGame {
 
     window.addEventListener("keyup", (e) => {
       this.controlKeys.delete(e.key);
+      const arrowStillHeld = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]
+        .some((key) => this.controlKeys.has(key));
+      if (!arrowStillHeld) {
+        this._endStroke();
+      }
     });
 
     window.addEventListener("blur", () => {
       this.draggingPanto = false;
       this.controlKeys.clear();
+      this._endStroke();
     });
   }
 
@@ -379,6 +434,51 @@ export class HydraGame {
     };
   }
 
+  _getDrawingPointerPos() {
+    if (!this.phase?.pantograph) return null;
+    const fixed = {
+      x: this.phase.pantograph.anchor.x * this.width,
+      y: this.phase.pantograph.anchor.y * this.height,
+    };
+    const tracing = this._getPantoHandlePos();
+    return {
+      x: Math.max(34, Math.min(this.width - 34, fixed.x + (tracing.x - fixed.x) * 1.42)),
+      y: Math.max(34, Math.min(this.height - 34, fixed.y + (tracing.y - fixed.y) * 1.42)),
+    };
+  }
+
+  _startStroke() {
+    if (!this.drawingEnabled || !this.phase || this.paused || this.won) return;
+    if (!this.currentStroke) {
+      this.currentStroke = [];
+      this.lastDrawingPoint = null;
+    }
+  }
+
+  _endStroke() {
+    if (this.currentStroke && this.currentStroke.length > 1) {
+      this.strokes.push(this.currentStroke);
+    }
+    this.currentStroke = null;
+    this.lastDrawingPoint = null;
+  }
+
+  _sampleDrawingPointer() {
+    if (!this.drawingEnabled || !this.currentStroke || this.paused || this.won) return;
+    const point = this._getDrawingPointerPos();
+    if (!point) return;
+
+    if (this.lastDrawingPoint) {
+      const distance = Math.hypot(
+        point.x - this.lastDrawingPoint.x,
+        point.y - this.lastDrawingPoint.y
+      );
+      if (distance < 1.2) return;
+    }
+    this.currentStroke.push(point);
+    this.lastDrawingPoint = point;
+  }
+
   _update(dt) {
     if (!this.phase) return;
     if (this.paused) {
@@ -414,12 +514,41 @@ export class HydraGame {
     // Animate pantograph
     if (this.phase.pantograph) {
       this.pantoAnimT += (this.pantoTargetT - this.pantoAnimT) * Math.min(1, dt * 12);
+      this._sampleDrawingPointer();
     }
 
     // Animate water particles
     this.particles.forEach((pt) => {
       pt.t = (pt.t + dt * pt.speed) % 1;
     });
+  }
+
+  _drawStrokes() {
+    const ctx = this.ctx;
+    const drawPath = (stroke) => {
+      if (!stroke || stroke.length < 2) return;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(117, 230, 255, 0.92)";
+      ctx.lineWidth = 3;
+      ctx.shadowColor = "rgba(43, 196, 243, 0.45)";
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.moveTo(stroke[0].x, stroke[0].y);
+      for (let i = 1; i < stroke.length - 1; i += 1) {
+        const midX = (stroke[i].x + stroke[i + 1].x) * 0.5;
+        const midY = (stroke[i].y + stroke[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(stroke[i].x, stroke[i].y, midX, midY);
+      }
+      const last = stroke[stroke.length - 1];
+      ctx.lineTo(last.x, last.y);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    this.strokes.forEach(drawPath);
+    drawPath(this.currentStroke);
   }
 
   _draw() {
@@ -443,6 +572,8 @@ export class HydraGame {
       ctx.lineTo(width, y);
       ctx.stroke();
     }
+
+    this._drawStrokes();
 
     // 2. Pantograph linkage dashed control lines to linked gates
     if (this.phase.pantograph) {
@@ -643,10 +774,7 @@ export class HydraGame {
     };
     const upperTrace = { x: tracing.x + nx * spread, y: tracing.y + ny * spread };
     const lowerTrace = { x: tracing.x - nx * spread, y: tracing.y - ny * spread };
-    const drawing = {
-      x: Math.min(width - 34, Math.max(34, fixed.x + dx * 1.42)),
-      y: Math.min(height - 34, Math.max(34, fixed.y + dy * 1.42)),
-    };
+    const drawing = this._getDrawingPointerPos();
 
     const drawRod = (from, to, highlighted = false) => {
       ctx.save();
