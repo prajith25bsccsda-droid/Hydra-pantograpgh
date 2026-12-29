@@ -7,6 +7,8 @@ const DEFAULT_STATE = {
     particles: true,
     movementSensitivity: 100,
     difficulty: "Medium",
+    music: false,
+    volume: 70,
   },
   completedPhases: [], // array of "level-phase" e.g. "1-1"
   completedChallenges: [],
@@ -42,6 +44,12 @@ export function loadState() {
         difficulty: ["Easy", "Medium", "Hard"].includes(parsed.settings?.difficulty)
           ? parsed.settings.difficulty
           : "Medium",
+        music: typeof parsed.settings?.music === "boolean"
+          ? parsed.settings.music
+          : DEFAULT_STATE.settings.music,
+        volume: typeof parsed.settings?.volume === "number"
+          ? Math.max(0, Math.min(100, parsed.settings.volume))
+          : DEFAULT_STATE.settings.volume,
       },
       completedPhases: Array.isArray(parsed.completedPhases) ? parsed.completedPhases : [],
       completedChallenges: Array.isArray(parsed.completedChallenges) ? parsed.completedChallenges : [],

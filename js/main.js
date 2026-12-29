@@ -34,6 +34,7 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
   },
   onTimerExpired: () => {
     showTimeUp();
+    sound.playFailure();
   },
   onObjectiveChange: ({ hydraulic, drawing, progress }) => {
     updateObjectiveDisplay(hydraulic, drawing, progress);
@@ -41,6 +42,7 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
   onObjectiveComplete: ({ type, shape }) => {
     if (type === "drawing") {
       showObjectiveSuccess(`Drawing complete: ${capitalize(shape)}`);
+      sound.playWin();
     } else if (type === "hydraulic") {
       showObjectiveSuccess("Hydraulic objective complete");
     } else if (type === "phase") {
@@ -49,10 +51,12 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
         state.completedChallenges.push(phaseId);
         saveState(state);
       }
+      sound.playLevelComplete();
     }
   },
   onChallengeFailure: ({ reason }) => {
     showChallengeFailure(reason);
+    sound.playFailure();
   },
   onStatsChange: ({ moves, filledBasins, totalBasins }) => {
     document.getElementById("hud-moves").textContent = moves;
@@ -494,6 +498,9 @@ const particlesCheckbox = document.getElementById("setting-particles");
 const sensitivityRange = document.getElementById("setting-sensitivity");
 const sensitivityValue = document.getElementById("setting-sensitivity-value");
 const difficultySelect = document.getElementById("setting-difficulty");
+const musicCheckbox = document.getElementById("setting-music");
+const volumeRange = document.getElementById("setting-volume");
+const volumeValue = document.getElementById("setting-volume-value");
 
 sfxCheckbox.checked = state.settings.sfx;
 ambienceCheckbox.checked = state.settings.ambience;
@@ -501,9 +508,14 @@ particlesCheckbox.checked = state.settings.particles;
 sensitivityRange.value = state.settings.movementSensitivity;
 sensitivityValue.textContent = `${state.settings.movementSensitivity}%`;
 difficultySelect.value = state.settings.difficulty;
+musicCheckbox.checked = state.settings.music;
+volumeRange.value = state.settings.volume;
+volumeValue.textContent = `${state.settings.volume}%`;
 
 sound.setSfx(state.settings.sfx);
 sound.setAmbience(state.settings.ambience);
+sound.setMusic(state.settings.music);
+sound.setVolume(state.settings.volume / 100);
 game.setParticlesEnabled(state.settings.particles);
 game.setMovementSensitivity(state.settings.movementSensitivity);
 game.setDifficulty(state.settings.difficulty);
@@ -524,6 +536,20 @@ ambienceCheckbox.addEventListener("change", (e) => {
 particlesCheckbox.addEventListener("change", (e) => {
   state.settings.particles = e.target.checked;
   game.setParticlesEnabled(state.settings.particles);
+  saveState(state);
+});
+
+musicCheckbox.addEventListener("change", (e) => {
+  state.settings.music = e.target.checked;
+  sound.setMusic(e.target.checked);
+  saveState(state);
+});
+
+volumeRange.addEventListener("input", (e) => {
+  const value = Number(e.target.value);
+  state.settings.volume = value;
+  volumeValue.textContent = `${value}%`;
+  sound.setVolume(value / 100);
   saveState(state);
 });
 

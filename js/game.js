@@ -1252,6 +1252,7 @@ export class HydraGame {
     }
     this.currentStroke.push(point);
     this.lastDrawingPoint = point;
+    sound.playDrawing();
   }
 
   _update(dt) {
@@ -1317,6 +1318,7 @@ export class HydraGame {
       if (this.controlKeys.has("ArrowDown")) {
         this.pantoTraceTarget.y += speed * this.height * 0.22;
       }
+      sound.playMovement();
       this.pantoTraceTarget = this._validateMechanismTarget(
         this._clampTracePosition(this.pantoTraceTarget)
       );
