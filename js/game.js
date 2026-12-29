@@ -43,6 +43,9 @@ export class HydraGame {
     this.movementSensitivity = 1;
     this.mousePreviousPoint = null;
     this.smoothPointerTarget = null;
+    this.score = 0;
+    this.failedAttempts = 0;
+    this.challengeAccuracy = 0;
     this.timerRunning = false;
     this.timerRemaining = 0;
     this.timerTotal = 0;
@@ -114,6 +117,32 @@ export class HydraGame {
     });
   }
 
+  _notifyScoreChange() {
+    this.callbacks.onScoreChange?.({
+      score: this.score,
+      failedAttempts: this.failedAttempts,
+      accuracy: this.challengeAccuracy,
+    });
+  }
+
+  _calculateChallengeScore(accuracy) {
+    const difficultyBonus =
+      this.objective?.difficulty === "Hard" ? 150 :
+      this.objective?.difficulty === "Medium" ? 100 : 50;
+    const accuracyPoints = Math.round(Math.max(0, Math.min(1, accuracy)) * 500);
+    const timeRatio = this.timerTotal > 0
+      ? Math.max(0, Math.min(1, this.timerRemaining / this.timerTotal))
+      : 0;
+    const timeBonus = Math.round(timeRatio * 250);
+    const hydraulicBonus = this.objectiveHydraulicComplete ? 100 : 0;
+    const movePenalty = Math.min(150, this.moves * 5);
+    const failurePenalty = Math.min(300, this.failedAttempts * 75);
+    return Math.max(0,
+      difficultyBonus + accuracyPoints + timeBonus +
+      hydraulicBonus - movePenalty - failurePenalty
+    );
+  }
+
   _getChallengeTimeLimit() {
     const difficulty = this.objective?.difficulty;
     if (difficulty === "Easy") return 90;
@@ -179,6 +208,9 @@ export class HydraGame {
     this.objectiveDrawingComplete = false;
     this.objectiveHydraulicComplete = false;
     this.phaseCompletionCalled = false;
+    this.score = 0;
+    this.failedAttempts = 0;
+    this.challengeAccuracy = 0;
     this.moves = 0;
     this.won = false;
     this.started = false;
@@ -631,6 +663,12 @@ export class HydraGame {
         this.callbacks.onChallengeFailure?.({
           reason: `Select ${this.objective.shape} to match this challenge.`,
         });
+        this.failedAttempts += 1;
+        this.score = Math.max(0, this.score - 75);
+        this._notifyScoreChange();
+        this.failedAttempts += 1;
+        this.score = Math.max(0, this.score - 75);
+        this._notifyScoreChange();
         this.challengeFailureCooldown = 1.5;
       }
       return;
@@ -659,9 +697,12 @@ export class HydraGame {
       if (nearest <= threshold) covered += 1;
     }
     const progress = samples.length ? covered / samples.length : 0;
+    this.challengeAccuracy = progress;
     const requiredAccuracy = this.objective.accuracy || 0.72;
     if (progress >= requiredAccuracy) {
       this.objectiveDrawingComplete = true;
+      this.score = this._calculateChallengeScore(progress);
+      this._notifyScoreChange();
       this.callbacks.onObjectiveChange?.({
         hydraulic: this.objectiveHydraulicComplete,
         drawing: true,

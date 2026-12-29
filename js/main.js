@@ -24,6 +24,9 @@ const bgRenderer = new BackgroundRenderer(document.getElementById("bg-canvas"));
 bgRenderer.start();
 
 const game = new HydraGame(document.getElementById("game-canvas"), {
+  onScoreChange: ({ score, failedAttempts, accuracy }) => {
+    document.getElementById("hud-score").textContent = score;
+  },
   onTimerChange: ({ remaining, total, running, expired }) => {
     updateTimerDisplay(remaining, total, running, expired);
   },
@@ -52,7 +55,6 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
   onStatsChange: ({ moves, filledBasins, totalBasins }) => {
     document.getElementById("hud-moves").textContent = moves;
     document.getElementById("hud-basins").textContent = `${filledBasins} / ${totalBasins}`;
-    document.getElementById("hud-score").textContent = Math.max(0, 1000 - moves * 25);
   },
   onWin: ({ moves }) => {
     const phase = PHASES[currentPhaseIndex];
@@ -67,6 +69,9 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
 
     document.getElementById("complete-moves").textContent = moves;
     document.getElementById("complete-phase").textContent = `${phase.globalIndex} / ${PHASES.length}`;
+    document.getElementById("complete-score").textContent = game.score;
+    document.getElementById("complete-accuracy").textContent =
+      `${Math.round(game.challengeAccuracy * 100)}%`;
     document.getElementById("btn-game-start").textContent = "✓ Complete";
     setGameStatus("complete");
     const nextBtn = document.getElementById("btn-complete-next");
