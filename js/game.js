@@ -18,6 +18,9 @@ export class HydraGame {
     this.draggingPanto = false;
     this.controlKeys = new Set();
     this.controlFlash = 0;
+    this.collisionFlash = 0;
+    this.lastCollisionPoint = null;
+    this.collisionCooldown = 0;
     this.drawingEnabled = true;
     this.strokes = [];
     this.currentStroke = null;
@@ -89,6 +92,7 @@ export class HydraGame {
     this.paused = true;
     this.draggingPanto = false;
     this.controlKeys.clear();
+    this.mousePreviousPoint = null;
     return true;
   }
 
@@ -118,6 +122,9 @@ export class HydraGame {
     this.hoverTarget = null;
     this.draggingPanto = false;
     this.controlKeys.clear();
+    this.collisionFlash = 0;
+    this.lastCollisionPoint = null;
+    this.collisionCooldown = 0;
 
     // Initialize gate animation states
     this.phase.edges.forEach((e) => {
@@ -297,7 +304,7 @@ export class HydraGame {
         }
         this.smoothPointerTarget = trace;
         this.mousePreviousPoint = pos;
-        this.pantoTraceTarget = trace;
+        this.pantoTraceTarget = this._validateMechanismTarget(trace);
         const geometry = this._getPantographGeometry();
         if (geometry) {
           const track = this.phase.pantograph.positions;
@@ -645,6 +652,134 @@ export class HydraGame {
     };
   }
 
+  _distanceToSegment(point, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) {
+      return Math.hypot(point.x - a.x, point.y - a.y);
+    }
+    const t = Math.max(
+      0,
+      Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared)
+    );
+    const projected = { x: a.x + dx * t, y: a.y + dy * t };
+    return Math.hypot(point.x - projected.x, point.y - projected.y);
+  }
+
+  _segmentsIntersect(a, b, c, d) {
+    const cross = (p, q, r) =>
+      (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    const abC = cross(a, b, c);
+    const abD = cross(a, b, d);
+    const cdA = cross(c, d, a);
+    const cdB = cross(c, d, b);
+    if (((abC > 0 && abD < 0) || (abC < 0 && abD > 0)) &&
+        ((cdA > 0 && cdB < 0) || (cdA < 0 && cdB > 0))) {
+      return true;
+    }
+    if (Math.abs(abC) < 0.001 && this._distanceToSegment(c, a, b) < 1) return true;
+    if (Math.abs(abD) < 0.001 && this._distanceToSegment(d, a, b) < 1) return true;
+    if (Math.abs(cdA) < 0.001 && this._distanceToSegment(a, c, d) < 1) return true;
+    if (Math.abs(cdB) < 0.001 && this._distanceToSegment(b, c, d) < 1) return true;
+    return false;
+  }
+
+  _pointInsideCircle(point, center, radius) {
+    return Math.hypot(point.x - center.x, point.y - center.y) <= radius;
+  }
+
+  _triggerCollision(point) {
+    this.lastCollisionPoint = point ? { x: point.x, y: point.y } : null;
+    if (this.collisionCooldown <= 0) {
+      this.collisionFlash = 1;
+      this.collisionCooldown = 0.18;
+      sound.playGateToggle(false);
+    }
+  }
+
+  _validateMechanismTarget(candidate) {
+    if (!this.phase?.pantograph) return candidate;
+    const bounded = this._clampTracePosition(candidate);
+    const before = this.pantoTracePosition || this._getPantoHandlePos();
+
+    if (this._distanceToSegment(bounded, before, bounded) < 0.001) {
+      return before;
+    }
+
+    const probe = {
+      ...this.phase.pantograph,
+      anchor: this.phase.pantograph.anchor,
+    };
+    const fixed = {
+      x: probe.anchor.x * this.width,
+      y: probe.anchor.y * this.height,
+    };
+    const dx = bounded.x - fixed.x;
+    const dy = bounded.y - fixed.y;
+    const distance = Math.max(1, Math.hypot(dx, dy));
+    if (distance > this.width * 0.72 || distance > this.height * 0.72) {
+      this._triggerCollision(bounded);
+      return before;
+    }
+
+    const margin = 18;
+    if (bounded.x < margin || bounded.x > this.width - margin ||
+        bounded.y < margin || bounded.y > this.height - margin) {
+      this._triggerCollision(bounded);
+      return before;
+    }
+
+    const obstacleCircles = [];
+    this.phase.nodes.forEach((node) => {
+      if (this.phase.sources.includes(node.id) || this.phase.basins.includes(node.id)) {
+        obstacleCircles.push({
+          x: node.x * this.width,
+          y: node.y * this.height,
+          radius: 26,
+        });
+      }
+    });
+
+    const nx = -dy / distance;
+    const ny = dx / distance;
+    const spread = Math.max(12, Math.min(this.height * 0.075, this.width * 0.034));
+    const drawingPoint = {
+      x: fixed.x + dx * 1.35,
+      y: fixed.y + dy * 1.35,
+    };
+    if (drawingPoint.x < 34 || drawingPoint.x > this.width - 34 ||
+        drawingPoint.y < 34 || drawingPoint.y > this.height - 34) {
+      this._triggerCollision(drawingPoint);
+      return before;
+    }
+    for (const obstacle of obstacleCircles) {
+      if (this._pointInsideCircle(drawingPoint, obstacle, obstacle.radius * 0.65)) {
+        this._triggerCollision(drawingPoint);
+        return before;
+      }
+    }
+    const armSegments = [
+      [fixed, { x: fixed.x + dx * 0.5 + nx * spread, y: fixed.y + dy * 0.5 + ny * spread }],
+      [{ x: fixed.x + dx * 0.5 + nx * spread, y: fixed.y + dy * 0.5 + ny * spread },
+       { x: bounded.x + nx * spread, y: bounded.y + ny * spread }],
+      [fixed, { x: fixed.x + dx * 0.5 - nx * spread, y: fixed.y + dy * 0.5 - ny * spread }],
+      [{ x: fixed.x + dx * 0.5 - nx * spread, y: fixed.y + dy * 0.5 - ny * spread },
+       { x: bounded.x - nx * spread, y: bounded.y - ny * spread }],
+    ];
+
+    for (const [a, b] of armSegments) {
+      for (const obstacle of obstacleCircles) {
+        if (this._distanceToSegment(obstacle, a, b) <= obstacle.radius) {
+          this._triggerCollision(bounded);
+          return before;
+        }
+      }
+    }
+
+    return bounded;
+  }
+
   _getPantographGeometry() {
     if (!this.phase?.pantograph) return null;
     const p = this.phase.pantograph;
@@ -727,6 +862,12 @@ export class HydraGame {
 
   _update(dt) {
     if (!this.phase) return;
+    if (this.collisionCooldown > 0) {
+      this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
+    }
+    if (this.collisionFlash > 0) {
+      this.collisionFlash = Math.max(0, this.collisionFlash - dt * 3.5);
+    }
     if (this.paused) {
       this.controlKeys.clear();
       this.controlFlash = Math.max(0, this.controlFlash - dt * 4);
@@ -754,7 +895,9 @@ export class HydraGame {
       if (this.controlKeys.has("ArrowDown")) {
         this.pantoTraceTarget.y += speed * this.height * 0.22;
       }
-      this.pantoTraceTarget = this._clampTracePosition(this.pantoTraceTarget);
+      this.pantoTraceTarget = this._validateMechanismTarget(
+        this._clampTracePosition(this.pantoTraceTarget)
+      );
       const track = this.phase.pantograph.positions;
       const p0 = { x: track[0].x * this.width, y: track[0].y * this.height };
       const p1 = { x: track[1].x * this.width, y: track[1].y * this.height };
@@ -863,6 +1006,14 @@ export class HydraGame {
     if (!this.phase) return;
     const { ctx, width, height } = this;
     ctx.clearRect(0, 0, width, height);
+
+    if (this.collisionFlash > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 90, 90, ${0.35 + this.collisionFlash * 0.65})`;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(3, 3, width - 6, height - 6);
+      ctx.restore();
+    }
 
     // 1. Blueprint grid
     ctx.strokeStyle = "rgba(43, 196, 243, 0.06)";
@@ -1187,6 +1338,17 @@ export class HydraGame {
 
     // Tracing pointer handle
     const isHovered = this.hoverTarget?.type === "panto";
+    if (this.collisionFlash > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 90, 90, ${0.12 + this.collisionFlash * 0.28})`;
+      ctx.strokeStyle = `rgba(255, 120, 120, ${0.65 + this.collisionFlash * 0.35})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(tracing.x, tracing.y, 26 + Math.sin(this.time * 12) * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
     if (isHovered || this.controlFlash > 0 || this.draggingPanto) {
       ctx.save();
       ctx.globalAlpha = 0.35 + this.controlFlash * 0.65;
