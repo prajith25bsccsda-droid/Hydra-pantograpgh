@@ -42,6 +42,8 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
 
     document.getElementById("complete-moves").textContent = moves;
     document.getElementById("complete-phase").textContent = `${phase.globalIndex} / ${PHASES.length}`;
+    document.getElementById("btn-game-start").textContent = "✓ Complete";
+    setGameStatus("complete");
     const nextBtn = document.getElementById("btn-complete-next");
     nextBtn.style.display = currentPhaseIndex < PHASES.length - 1 ? "inline-flex" : "none";
     openModal("complete");
@@ -139,7 +141,9 @@ function startPhase(index) {
   document.getElementById("start-phase-description").textContent =
     `Level ${lvl.id} · Fill ${phase.basins.length} ${phase.basins.length === 1 ? "basin" : "basins"} to complete the phase.`;
   document.getElementById("game-start-overlay").classList.remove("hidden");
+  document.getElementById("game-pause-overlay").classList.add("hidden");
   document.getElementById("btn-game-start").textContent = "▶ Start";
+  setGameStatus("ready");
 
   showScreen("game");
   game.loadPhase(phase);
@@ -147,8 +151,53 @@ function startPhase(index) {
 
 function beginPhase() {
   document.getElementById("game-start-overlay").classList.add("hidden");
-  document.getElementById("btn-game-start").textContent = "✓ Started";
+  document.getElementById("game-pause-overlay").classList.add("hidden");
+  document.getElementById("btn-game-start").textContent = "Ⅱ Pause";
   game.begin();
+  setGameStatus("running");
+}
+
+function setGameStatus(status) {
+  const statusElement = document.getElementById("hud-status");
+  statusElement.className = "stat-value";
+  if (status === "running") {
+    statusElement.textContent = "Running";
+    statusElement.classList.add("status-running");
+  } else if (status === "paused") {
+    statusElement.textContent = "Paused";
+    statusElement.classList.add("status-paused");
+  } else if (status === "complete") {
+    statusElement.textContent = "Complete";
+    statusElement.classList.add("status-running");
+  } else {
+    statusElement.textContent = "Ready";
+    statusElement.classList.add("status-ready");
+  }
+}
+
+function pausePhase() {
+  if (!game.pause()) return;
+  document.getElementById("game-pause-overlay").classList.remove("hidden");
+  document.getElementById("btn-game-start").textContent = "▶ Resume";
+  setGameStatus("paused");
+  sound.playClick();
+}
+
+function resumePhase() {
+  if (!game.resume()) return;
+  document.getElementById("game-pause-overlay").classList.add("hidden");
+  document.getElementById("btn-game-start").textContent = "Ⅱ Pause";
+  setGameStatus("running");
+  sound.playClick();
+}
+
+function restartPhase() {
+  document.getElementById("game-pause-overlay").classList.add("hidden");
+  document.getElementById("game-start-overlay").classList.add("hidden");
+  document.getElementById("btn-game-start").textContent = "Ⅱ Pause";
+  game.restart();
+  setGameStatus("running");
+  sound.playGateToggle(false);
 }
 
 // Navigation Listeners
@@ -170,10 +219,7 @@ document.getElementById("btn-game-home").addEventListener("click", () => {
 });
 
 document.getElementById("btn-game-reset").addEventListener("click", () => {
-  sound.playClick();
-  game.loadPhase(PHASES[currentPhaseIndex]);
-  document.getElementById("game-start-overlay").classList.remove("hidden");
-  document.getElementById("btn-game-start").textContent = "▶ Start";
+  restartPhase();
 });
 
 document.getElementById("btn-start-phase").addEventListener("click", () => {
@@ -182,8 +228,20 @@ document.getElementById("btn-start-phase").addEventListener("click", () => {
 });
 
 document.getElementById("btn-game-start").addEventListener("click", () => {
+  if (!game.started) {
+    beginPhase();
+  } else if (game.paused) {
+    resumePhase();
+  } else {
+    pausePhase();
+  }
+});
+
+document.getElementById("btn-resume-phase").addEventListener("click", resumePhase);
+document.getElementById("btn-pause-restart").addEventListener("click", restartPhase);
+document.getElementById("btn-pause-home").addEventListener("click", () => {
   sound.playClick();
-  beginPhase();
+  showScreen("menu");
 });
 
 document.getElementById("btn-game-help").addEventListener("click", () => openModal("instructions"));
@@ -272,11 +330,25 @@ window.addEventListener("keydown", (e) => {
     if (openModalEl) {
       closeAllModals();
     } else if (screens.game.classList.contains("active")) {
-      showScreen("levels");
+      if (game.started && !game.paused) {
+        pausePhase();
+      } else if (game.paused) {
+        resumePhase();
+      } else {
+        showScreen("levels");
+      }
+    }
+  } else if (e.key.toLowerCase() === "p" && screens.game.classList.contains("active")) {
+    if (!document.querySelector(".modal.open")) {
+      if (game.started && !game.paused) {
+        pausePhase();
+      } else if (game.paused) {
+        resumePhase();
+      }
     }
   } else if ((e.key === "r" || e.key === "R") && screens.game.classList.contains("active")) {
     if (!document.querySelector(".modal.open")) {
-      game.loadPhase(PHASES[currentPhaseIndex]);
+      restartPhase();
     }
   }
 });

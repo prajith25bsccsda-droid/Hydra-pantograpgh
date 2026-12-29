@@ -525,6 +525,29 @@ html, body {
   margin-bottom: 18px;
 }
 
+.game-pause-overlay {
+  background: rgba(5, 13, 20, 0.82);
+}
+
+.pause-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.status-ready {
+  color: var(--brass-light);
+}
+
+.status-running {
+  color: var(--success);
+}
+
+.status-paused {
+  color: #ffcf70;
+}
+
 .hint-bar {
   position: absolute;
   bottom: 28px;

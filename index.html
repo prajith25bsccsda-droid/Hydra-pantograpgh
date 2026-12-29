@@ -74,6 +74,10 @@
         </div>
 
         <div class="hud-center">
+          <div class="hud-stat hud-status-stat">
+            <span class="stat-label">Status</span>
+            <span id="hud-status" class="stat-value status-ready">Ready</span>
+          </div>
           <div class="hud-stat">
             <span class="stat-label">Score</span>
             <span id="hud-score" class="stat-value">1000</span>
@@ -104,6 +108,18 @@
             <h2 id="start-phase-title">Phase 1</h2>
             <p id="start-phase-description">Route the flow and power every basin.</p>
             <button id="btn-start-phase" class="btn btn-primary">▶ Start Phase</button>
+          </div>
+        </div>
+        <div id="game-pause-overlay" class="game-start-overlay game-pause-overlay hidden">
+          <div class="start-card">
+            <span class="start-kicker">GAME PAUSED</span>
+            <h2>Hydraulic System Holding</h2>
+            <p>The pantograph and canal controls are paused.</p>
+            <div class="pause-actions">
+              <button id="btn-resume-phase" class="btn btn-primary">▶ Resume</button>
+              <button id="btn-pause-restart" class="btn btn-secondary">↺ Restart</button>
+              <button id="btn-pause-home" class="btn btn-ghost">⌂ Home</button>
+            </div>
           </div>
         </div>
         <div id="game-hint-bar" class="hint-bar">

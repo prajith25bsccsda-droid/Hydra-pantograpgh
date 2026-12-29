@@ -9,14 +9,13 @@ export class HydraGame {
     this.moves = 0;
     this.won = false;
     this.started = false;
+    this.paused = false;
     this.particlesEnabled = true;
 
     this.time = 0;
     this.rafId = null;
     this.hoverTarget = null;
     this.draggingPanto = false;
-    this.controlKeys.clear();
-    this.controlFlash = 0;
     this.controlKeys = new Set();
     this.controlFlash = 0;
 
@@ -41,13 +40,36 @@ export class HydraGame {
 
   begin() {
     this.started = true;
+    this.paused = false;
+  }
+
+  pause() {
+    if (!this.started || this.won) return false;
+    this.paused = true;
+    this.draggingPanto = false;
+    this.controlKeys.clear();
+    return true;
+  }
+
+  resume() {
+    if (!this.started || this.won) return false;
+    this.paused = false;
+    return true;
+  }
+
+  restart() {
+    if (!this.originalPhase) return;
+    this.loadPhase(this.originalPhase);
+    this.begin();
   }
 
   loadPhase(phaseData) {
     this.phase = JSON.parse(JSON.stringify(phaseData));
+    this.originalPhase = JSON.parse(JSON.stringify(phaseData));
     this.moves = 0;
     this.won = false;
     this.started = false;
+    this.paused = false;
     this.hoverTarget = null;
     this.draggingPanto = false;
 
@@ -126,7 +148,7 @@ export class HydraGame {
     };
 
     this.canvas.addEventListener("pointerdown", (e) => {
-      if (!this.phase || !this.started || this.won) return;
+      if (!this.phase || !this.started || this.paused || this.won) return;
       const pos = getPos(e);
       const hit = this._hitTest(pos.x, pos.y);
       if (!hit) return;
@@ -154,7 +176,7 @@ export class HydraGame {
     });
 
     this.canvas.addEventListener("pointermove", (e) => {
-      if (!this.phase) return;
+      if (!this.phase || this.paused) return;
       const pos = getPos(e);
       if (this.draggingPanto && this.phase.pantograph) {
         const [p0, p1] = this.phase.pantograph.positions;
@@ -177,7 +199,7 @@ export class HydraGame {
     });
 
     window.addEventListener("keydown", (e) => {
-      if (!this.phase || !this.started || this.won) return;
+      if (!this.phase || !this.started || this.paused || this.won) return;
       if (!this.phase.pantograph) return;
 
       const controlKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", " "];
@@ -204,6 +226,11 @@ export class HydraGame {
 
     window.addEventListener("keyup", (e) => {
       this.controlKeys.delete(e.key);
+    });
+
+    window.addEventListener("blur", () => {
+      this.draggingPanto = false;
+      this.controlKeys.clear();
     });
   }
 
@@ -354,6 +381,11 @@ export class HydraGame {
 
   _update(dt) {
     if (!this.phase) return;
+    if (this.paused) {
+      this.controlKeys.clear();
+      this.controlFlash = Math.max(0, this.controlFlash - dt * 4);
+      return;
+    }
 
     if (this.controlFlash > 0) {
       this.controlFlash = Math.max(0, this.controlFlash - dt * 2.5);
