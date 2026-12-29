@@ -699,6 +699,28 @@ html, body {
   color: #ffcf70;
 }
 
+.timer-ready {
+  color: var(--text-muted);
+}
+
+.timer-running {
+  color: var(--water-glow);
+}
+
+.timer-warning {
+  color: #ffcf70;
+}
+
+.timer-danger {
+  color: #ff7b7b;
+  animation: timer-pulse 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes timer-pulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
 .hint-bar {
   position: absolute;
   bottom: 28px;

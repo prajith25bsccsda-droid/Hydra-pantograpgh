@@ -21,6 +21,9 @@ export class HydraGame {
     this.collisionFlash = 0;
     this.lastCollisionPoint = null;
     this.collisionCooldown = 0;
+    this.timerRunning = false;
+    this.timerExpired = false;
+    this.setChallengeTimer(this._getChallengeTimeLimit());
     this.drawingEnabled = true;
     this.strokes = [];
     this.currentStroke = null;
@@ -40,6 +43,10 @@ export class HydraGame {
     this.movementSensitivity = 1;
     this.mousePreviousPoint = null;
     this.smoothPointerTarget = null;
+    this.timerRunning = false;
+    this.timerRemaining = 0;
+    this.timerTotal = 0;
+    this.timerExpired = false;
 
     this.flowNodes = new Set();
     this.flowEdges = new Set();
@@ -94,29 +101,70 @@ export class HydraGame {
       : 1;
   }
 
+  setChallengeTimer(seconds) {
+    this.timerTotal = Math.max(1, Math.ceil(Number(seconds) || 60));
+    this.timerRemaining = this.timerTotal;
+    this.timerRunning = false;
+    this.timerExpired = false;
+    this.callbacks.onTimerChange?.({
+      remaining: this.timerRemaining,
+      total: this.timerTotal,
+      running: false,
+      expired: false,
+    });
+  }
+
+  _getChallengeTimeLimit() {
+    const difficulty = this.objective?.difficulty;
+    if (difficulty === "Easy") return 90;
+    if (difficulty === "Hard") return 45;
+    return 60;
+  }
+
   begin() {
     this.started = true;
     this.paused = false;
+    if (!this.timerExpired) {
+      this.timerRunning = true;
+    }
+    this.callbacks.onTimerChange?.({
+      remaining: this.timerRemaining,
+      total: this.timerTotal,
+      running: this.timerRunning,
+      expired: this.timerExpired,
+    });
   }
 
   pause() {
     if (!this.started || this.won) return false;
     this.paused = true;
+    this.timerRunning = false;
     this.draggingPanto = false;
     this.controlKeys.clear();
     this.mousePreviousPoint = null;
+    this.callbacks.onTimerChange?.({
+      remaining: this.timerRemaining,
+      total: this.timerTotal,
+      running: false,
+      expired: false,
+    });
     return true;
   }
 
   resume() {
     if (!this.started || this.won) return false;
     this.paused = false;
+    if (!this.timerExpired) {
+      this.timerRunning = true;
+    }
     return true;
   }
 
   restart() {
     if (!this.originalPhase) return;
+    const seconds = this._getChallengeTimeLimit();
     this.loadPhase(this.originalPhase);
+    this.setChallengeTimer(seconds);
     this.begin();
   }
 
@@ -646,6 +694,13 @@ export class HydraGame {
     if (this.phaseCompletionCalled) return;
     if (!this.objectiveHydraulicComplete || !this.objectiveDrawingComplete) return;
     this.phaseCompletionCalled = true;
+    this.timerRunning = false;
+    this.callbacks.onTimerChange?.({
+      remaining: this.timerRemaining,
+      total: this.timerTotal,
+      running: false,
+      expired: false,
+    });
     this.won = true;
     sound.playWin();
     this.callbacks.onObjectiveComplete?.({
@@ -1129,6 +1184,25 @@ export class HydraGame {
 
   _update(dt) {
     if (!this.phase) return;
+    if (this.timerRunning && !this.paused && !this.won && !this.phaseCompletionCalled) {
+      const before = this.timerRemaining;
+      this.timerRemaining = Math.max(0, this.timerRemaining - dt);
+      if (Math.ceil(before) !== Math.ceil(this.timerRemaining) ||
+          this.timerRemaining === 0) {
+        this.callbacks.onTimerChange?.({
+          remaining: this.timerRemaining,
+          total: this.timerTotal,
+          running: this.timerRunning,
+          expired: this.timerRemaining === 0,
+        });
+      }
+      if (this.timerRemaining <= 0) {
+        this.timerRemaining = 0;
+        this.timerRunning = false;
+        this.timerExpired = true;
+        this.callbacks.onTimerExpired?.();
+      }
+    }
     if (this.challengeFailureCooldown > 0) {
       this.challengeFailureCooldown = Math.max(0, this.challengeFailureCooldown - dt);
     }

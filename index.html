@@ -78,6 +78,10 @@
             <span class="stat-label">Status</span>
             <span id="hud-status" class="stat-value status-ready">Ready</span>
           </div>
+          <div class="hud-stat timer-stat">
+            <span class="stat-label">Time</span>
+            <span id="hud-timer" class="stat-value timer-ready">--:--</span>
+          </div>
           <div class="hud-stat">
             <span class="stat-label">Score</span>
             <span id="hud-score" class="stat-value">1000</span>
@@ -123,6 +127,17 @@
         <div id="objective-failure" class="objective-success objective-failure" role="alert" aria-live="assertive">
           <span>!</span>
           <strong>Challenge needs another attempt</strong>
+        </div>
+        <div id="time-up-overlay" class="game-start-overlay game-pause-overlay hidden">
+          <div class="start-card">
+            <span class="start-kicker">TIME EXPIRED</span>
+            <h2>Challenge Time-Up</h2>
+            <p>The countdown reached zero. Restart to try the objective again.</p>
+            <div class="pause-actions">
+              <button id="btn-time-restart" class="btn btn-primary">↺ Restart Challenge</button>
+              <button id="btn-time-home" class="btn btn-ghost">⌂ Home</button>
+            </div>
+          </div>
         </div>
         <div class="drawing-toolbar" aria-label="Drawing controls">
           <span class="drawing-toolbar-label">DRAWING</span>

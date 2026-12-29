@@ -24,6 +24,12 @@ const bgRenderer = new BackgroundRenderer(document.getElementById("bg-canvas"));
 bgRenderer.start();
 
 const game = new HydraGame(document.getElementById("game-canvas"), {
+  onTimerChange: ({ remaining, total, running, expired }) => {
+    updateTimerDisplay(remaining, total, running, expired);
+  },
+  onTimerExpired: () => {
+    showTimeUp();
+  },
   onObjectiveChange: ({ hydraulic, drawing, progress }) => {
     updateObjectiveDisplay(hydraulic, drawing, progress);
   },
@@ -202,6 +208,7 @@ function startPhase(index) {
     `Level ${lvl.id} · Fill ${phase.basins.length} ${phase.basins.length === 1 ? "basin" : "basins"} to complete the phase.`;
   document.getElementById("game-start-overlay").classList.remove("hidden");
   document.getElementById("game-pause-overlay").classList.add("hidden");
+  document.getElementById("time-up-overlay").classList.add("hidden");
   document.getElementById("btn-game-start").textContent = "▶ Start";
   document.getElementById("objective-title").textContent = phase.objective.title;
   document.getElementById("objective-description").textContent =
@@ -228,6 +235,38 @@ function beginPhase() {
   document.getElementById("btn-game-start").textContent = "Ⅱ Pause";
   game.begin();
   setGameStatus("running");
+}
+
+function formatTimer(seconds) {
+  const safe = Math.max(0, Math.ceil(seconds));
+  const minutes = Math.floor(safe / 60);
+  const remainder = safe % 60;
+  return `${minutes}:${String(remainder).padStart(2, "0")}`;
+}
+
+function updateTimerDisplay(remaining, total, running, expired) {
+  const timer = document.getElementById("hud-timer");
+  timer.textContent = formatTimer(remaining);
+  timer.className = "stat-value";
+  if (expired) {
+    timer.classList.add("timer-danger");
+  } else if (remaining <= Math.min(15, total * 0.25)) {
+    timer.classList.add("timer-danger");
+  } else if (remaining <= total * 0.5) {
+    timer.classList.add("timer-warning");
+  } else if (running) {
+    timer.classList.add("timer-running");
+  } else {
+    timer.classList.add("timer-ready");
+  }
+}
+
+function showTimeUp() {
+  document.getElementById("time-up-overlay").classList.remove("hidden");
+  document.getElementById("hud-status").textContent = "Time Up";
+  document.getElementById("hud-status").className = "stat-value timer-danger";
+  document.getElementById("btn-game-start").textContent = "↺ Restart";
+  sound.playGateToggle(false);
 }
 
 function setGameStatus(status) {
@@ -266,6 +305,7 @@ function resumePhase() {
 
 function restartPhase() {
   document.getElementById("game-pause-overlay").classList.add("hidden");
+  document.getElementById("time-up-overlay").classList.add("hidden");
   document.getElementById("game-start-overlay").classList.add("hidden");
   document.getElementById("btn-game-start").textContent = "Ⅱ Pause";
   game.restart();
@@ -304,7 +344,9 @@ document.getElementById("btn-start-phase").addEventListener("click", () => {
 });
 
 document.getElementById("btn-game-start").addEventListener("click", () => {
-  if (!game.started) {
+  if (game.timerExpired) {
+    restartPhase();
+  } else if (!game.started) {
     beginPhase();
   } else if (game.paused) {
     resumePhase();
@@ -316,6 +358,12 @@ document.getElementById("btn-game-start").addEventListener("click", () => {
 document.getElementById("btn-resume-phase").addEventListener("click", resumePhase);
 document.getElementById("btn-pause-restart").addEventListener("click", restartPhase);
 document.getElementById("btn-pause-home").addEventListener("click", () => {
+  sound.playClick();
+  showScreen("menu");
+});
+
+document.getElementById("btn-time-restart").addEventListener("click", restartPhase);
+document.getElementById("btn-time-home").addEventListener("click", () => {
   sound.playClick();
   showScreen("menu");
 });
