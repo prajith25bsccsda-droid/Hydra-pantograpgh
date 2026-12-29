@@ -5,6 +5,8 @@ import { BackgroundRenderer } from "./bg.js";
 import { HydraGame } from "./game.js";
 
 const state = loadState();
+state.unlockedLevelCount = Math.max(1, Math.min(5, state.unlockedLevelCount || 1));
+state.completedLevels = Array.isArray(state.completedLevels) ? state.completedLevels : [];
 let currentPhaseIndex = 0; // 0..19
 
 // DOM Elements
@@ -64,6 +66,18 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
     if (phase.globalIndex >= state.unlockedCount && state.unlockedCount < PHASES.length) {
       state.unlockedCount = phase.globalIndex + 1;
     }
+    const levelPhases = PHASES.filter((p) => p.level === phase.level);
+    const levelCompleted = levelPhases.every((p) => state.completedPhases.includes(p.id));
+    if (levelCompleted && !state.completedLevels.includes(phase.level)) {
+      state.completedLevels.push(phase.level);
+    }
+    if (levelCompleted && phase.level < 5 &&
+        state.unlockedLevelCount <= phase.level) {
+      state.unlockedLevelCount = phase.level + 1;
+    }
+    if (game.score > (state.highScore || 0)) {
+      state.highScore = game.score;
+    }
     saveState(state);
     updateProgressBadges();
 
@@ -72,10 +86,19 @@ const game = new HydraGame(document.getElementById("game-canvas"), {
     document.getElementById("complete-score").textContent = game.score;
     document.getElementById("complete-accuracy").textContent =
       `${Math.round(game.challengeAccuracy * 100)}%`;
+    document.getElementById("complete-title").textContent =
+      levelCompleted ? `Level ${phase.level} Complete!` : "Phase Complete!";
+    document.getElementById("complete-subtitle").textContent =
+      levelCompleted
+        ? (phase.level < 5 ? `Level ${phase.level + 1} is now unlocked.` : "All five levels completed.")
+        : "All hydraulic basins are powered.";
     document.getElementById("btn-game-start").textContent = "✓ Complete";
     setGameStatus("complete");
     const nextBtn = document.getElementById("btn-complete-next");
     nextBtn.style.display = currentPhaseIndex < PHASES.length - 1 ? "inline-flex" : "none";
+    nextBtn.textContent = levelCompleted && phase.level < 5
+      ? `Continue to Level ${phase.level + 1} →`
+      : "Continue →";
     openModal("complete");
   },
 });
@@ -114,6 +137,8 @@ function updateProgressBadges() {
   const completed = state.completedPhases.length;
   document.getElementById("menu-progress-badge").textContent = `${completed} / ${PHASES.length} Completed`;
   document.getElementById("levels-progress-pill").textContent = `${completed} / ${PHASES.length}`;
+  const highScore = document.getElementById("hud-high-score");
+  if (highScore) highScore.textContent = state.highScore || 0;
 }
 
 function capitalize(value) {
@@ -163,24 +188,30 @@ function renderLevelsGrid() {
 
   LEVEL_METADATA.forEach((lvl) => {
     const card = document.createElement("div");
-    card.className = "level-card";
+    const levelUnlocked = lvl.id <= state.unlockedLevelCount;
+    const levelPhases = PHASES.filter((p) => p.level === lvl.id);
+    const levelCompletedCount = levelPhases.filter((p) =>
+      state.completedPhases.includes(p.id)
+    ).length;
+    const levelCompleted = levelCompletedCount === levelPhases.length;
+    card.className = `level-card ${levelUnlocked ? "" : "locked"} ${levelCompleted ? "completed" : ""}`;
 
     const header = document.createElement("div");
     header.className = "level-card-header";
     header.innerHTML = `
       <span class="level-card-title">${lvl.name}</span>
       <span class="level-card-sub">${lvl.subtitle}</span>
+      <span class="level-card-status">${levelCompleted ? "✓ Completed" : levelUnlocked ? `${levelCompletedCount} / ${levelPhases.length} Complete` : "🔒 Locked"}</span>
     `;
     card.appendChild(header);
 
     const row = document.createElement("div");
     row.className = "phases-row";
 
-    const levelPhases = PHASES.filter((p) => p.level === lvl.id);
     levelPhases.forEach((phase) => {
       const btn = document.createElement("button");
       const isCompleted = state.completedPhases.includes(phase.id);
-      const isUnlocked = phase.globalIndex <= state.unlockedCount;
+      const isUnlocked = levelUnlocked && phase.globalIndex <= state.unlockedCount;
 
       btn.className = `phase-btn ${isCompleted ? "completed" : ""} ${!isUnlocked ? "locked" : ""}`;
       btn.disabled = !isUnlocked;

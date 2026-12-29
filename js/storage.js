@@ -9,8 +9,10 @@ const DEFAULT_STATE = {
   },
   completedPhases: [], // array of "level-phase" e.g. "1-1"
   completedChallenges: [],
-  unlockedCount: 1, // 1..20
+  unlockedCount: 1, // 1..25
   highScore: 0,
+  unlockedLevelCount: 1,
+  completedLevels: [],
 };
 
 export function loadState() {
@@ -23,6 +25,8 @@ export function loadState() {
         completedChallenges: [],
         unlockedCount: DEFAULT_STATE.unlockedCount,
         highScore: 0,
+        unlockedLevelCount: 1,
+        completedLevels: [],
       };
     }
     const parsed = JSON.parse(raw);
@@ -39,6 +43,10 @@ export function loadState() {
       completedChallenges: Array.isArray(parsed.completedChallenges) ? parsed.completedChallenges : [],
       unlockedCount: typeof parsed.unlockedCount === "number" ? Math.max(1, parsed.unlockedCount) : 1,
       highScore: typeof parsed.highScore === "number" ? Math.max(0, parsed.highScore) : 0,
+      unlockedLevelCount: typeof parsed.unlockedLevelCount === "number"
+        ? Math.max(1, Math.min(5, parsed.unlockedLevelCount))
+        : 1,
+      completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
     };
   } catch {
     return {
@@ -63,5 +71,7 @@ export function resetProgress(state) {
   state.completedPhases = [];
   state.completedChallenges = [];
   state.unlockedCount = 1;
+  state.unlockedLevelCount = 1;
+  state.completedLevels = [];
   saveState(state);
 }

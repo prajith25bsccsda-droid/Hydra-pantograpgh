@@ -3,6 +3,7 @@ export const LEVEL_METADATA = [
   { id: 2, name: "II. Twin Sluiceworks", subtitle: "Pantograph Linkages" },
   { id: 3, name: "III. Pressure Locks", subtitle: "Multi-Basin Routing" },
   { id: 4, name: "IV. Grand Pantograph", subtitle: "Master Hydraulic Networks" },
+  { id: 5, name: "V. Hydra Masterworks", subtitle: "Advanced Tracing Trials" },
 ];
 
 function createPhase(level, phase, title, config) {
@@ -553,6 +554,118 @@ export const PHASES = [
         { x: 0.48, y: 0.82 },
         { x: 0.68, y: 0.7 },
       ],
+      activeIndex: 0,
+    },
+  }),
+  createPhase(5, 1, "Precision Relay", {
+    nodes: [
+      { id: "S", x: 0.14, y: 0.36 },
+      { id: "A", x: 0.38, y: 0.36 },
+      { id: "M", x: 0.61, y: 0.36 },
+      { id: "B", x: 0.86, y: 0.36 },
+    ],
+    sources: ["S"],
+    basins: ["B"],
+    edges: [
+      { id: "e1", from: "S", to: "A", gate: { open: false, linkedToPanto: true } },
+      { id: "e2", from: "A", to: "M", gate: { open: false } },
+      { id: "e3", from: "M", to: "B", gate: { open: false, linkedToPanto: true } },
+    ],
+    pantograph: {
+      anchor: { x: 0.28, y: 0.82 },
+      positions: [{ x: 0.48, y: 0.82 }, { x: 0.68, y: 0.68 }],
+      activeIndex: 0,
+    },
+  }),
+  createPhase(5, 2, "Twin Master Locks", {
+    nodes: [
+      { id: "S", x: 0.14, y: 0.34 },
+      { id: "A", x: 0.38, y: 0.34 },
+      { id: "B1", x: 0.84, y: 0.18 },
+      { id: "B2", x: 0.84, y: 0.52 },
+    ],
+    sources: ["S"],
+    basins: ["B1", "B2"],
+    edges: [
+      { id: "e1", from: "S", to: "A", gate: { open: false } },
+      { id: "e2", from: "A", to: "B1", gate: { open: false, linkedToPanto: true } },
+      { id: "e3", from: "A", to: "B2", gate: { open: false, linkedToPanto: true } },
+    ],
+    pantograph: {
+      anchor: { x: 0.28, y: 0.82 },
+      positions: [{ x: 0.48, y: 0.82 }, { x: 0.68, y: 0.68 }],
+      activeIndex: 0,
+    },
+  }),
+  createPhase(5, 3, "Tri-Channel Finale", {
+    nodes: [
+      { id: "S1", x: 0.14, y: 0.18 },
+      { id: "S2", x: 0.14, y: 0.52 },
+      { id: "M", x: 0.48, y: 0.35 },
+      { id: "B1", x: 0.84, y: 0.16 },
+      { id: "B2", x: 0.84, y: 0.35 },
+      { id: "B3", x: 0.84, y: 0.54 },
+    ],
+    sources: ["S1", "S2"],
+    basins: ["B1", "B2", "B3"],
+    edges: [
+      { id: "e1", from: "S1", to: "M", gate: { open: false } },
+      { id: "e2", from: "S2", to: "M", gate: { open: false, linkedToPanto: true } },
+      { id: "e3", from: "M", to: "B1", gate: { open: false, linkedToPanto: true } },
+      { id: "e4", from: "M", to: "B2", gate: { open: false } },
+      { id: "e5", from: "M", to: "B3", gate: { open: false, linkedToPanto: true } },
+    ],
+    pantograph: {
+      anchor: { x: 0.28, y: 0.82 },
+      positions: [{ x: 0.48, y: 0.82 }, { x: 0.68, y: 0.68 }],
+      activeIndex: 0,
+    },
+  }),
+  createPhase(5, 4, "Crossed Hydra Grid", {
+    nodes: [
+      { id: "S", x: 0.14, y: 0.36 },
+      { id: "A", x: 0.36, y: 0.36 },
+      { id: "C", x: 0.58, y: 0.18 },
+      { id: "D", x: 0.58, y: 0.54 },
+      { id: "B1", x: 0.84, y: 0.18 },
+      { id: "B2", x: 0.84, y: 0.54 },
+    ],
+    sources: ["S"],
+    basins: ["B1", "B2"],
+    edges: [
+      { id: "e1", from: "S", to: "A", gate: { open: false, linkedToPanto: true } },
+      { id: "e2", from: "A", to: "C", gate: { open: false } },
+      { id: "e3", from: "A", to: "D", gate: { open: false, linkedToPanto: true } },
+      { id: "e4", from: "C", to: "B1", gate: { open: false } },
+      { id: "e5", from: "D", to: "B2", gate: { open: false, linkedToPanto: true } },
+    ],
+    pantograph: {
+      anchor: { x: 0.28, y: 0.82 },
+      positions: [{ x: 0.48, y: 0.82 }, { x: 0.68, y: 0.68 }],
+      activeIndex: 0,
+    },
+  }),
+  createPhase(5, 5, "The Hydra Crown", {
+    nodes: [
+      { id: "S1", x: 0.13, y: 0.2 },
+      { id: "S2", x: 0.13, y: 0.52 },
+      { id: "M", x: 0.46, y: 0.36 },
+      { id: "B1", x: 0.84, y: 0.16 },
+      { id: "B2", x: 0.84, y: 0.36 },
+      { id: "B3", x: 0.84, y: 0.56 },
+    ],
+    sources: ["S1", "S2"],
+    basins: ["B1", "B2", "B3"],
+    edges: [
+      { id: "e1", from: "S1", to: "M", gate: { open: false, linkedToPanto: true } },
+      { id: "e2", from: "S2", to: "M", gate: { open: false } },
+      { id: "e3", from: "M", to: "B1", gate: { open: false, linkedToPanto: true } },
+      { id: "e4", from: "M", to: "B2", gate: { open: false, linkedToPanto: true } },
+      { id: "e5", from: "M", to: "B3", gate: { open: false } },
+    ],
+    pantograph: {
+      anchor: { x: 0.28, y: 0.82 },
+      positions: [{ x: 0.48, y: 0.82 }, { x: 0.68, y: 0.68 }],
       activeIndex: 0,
     },
   }),
