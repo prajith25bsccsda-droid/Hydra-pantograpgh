@@ -924,6 +924,31 @@ html, body {
   text-align: right;
 }
 
+.difficulty-select {
+  min-width: 96px;
+  height: 34px;
+  border: 1px solid rgba(201, 151, 62, 0.35);
+  border-radius: 8px;
+  background: #102638;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 8px;
+}
+
+.difficulty-easy {
+  color: var(--success);
+}
+
+.difficulty-medium {
+  color: var(--brass-light);
+}
+
+.difficulty-hard {
+  color: #ff8585;
+}
+
 .danger-row {
   border-color: rgba(224, 90, 90, 0.25);
   cursor: default;

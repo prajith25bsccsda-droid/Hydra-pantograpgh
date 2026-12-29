@@ -82,6 +82,10 @@
             <span class="stat-label">Time</span>
             <span id="hud-timer" class="stat-value timer-ready">--:--</span>
           </div>
+          <div class="hud-stat difficulty-stat">
+            <span class="stat-label">Mode</span>
+            <span id="hud-difficulty" class="stat-value difficulty-medium">Medium</span>
+          </div>
           <div class="hud-stat">
             <span class="stat-label">Score</span>
             <span id="hud-score" class="stat-value">1000</span>
@@ -269,6 +273,17 @@
             </div>
             <input type="range" id="setting-sensitivity" min="25" max="150" value="100" />
             <output id="setting-sensitivity-value" for="setting-sensitivity">100%</output>
+          </label>
+          <label class="setting-row">
+            <div>
+              <strong>Difficulty Mode</strong>
+              <span>Easy, Medium, or Hard challenge profile</span>
+            </div>
+            <select id="setting-difficulty" class="difficulty-select" aria-label="Difficulty mode">
+              <option value="Easy">Easy</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
           </label>
           <div class="setting-row danger-row">
             <div>

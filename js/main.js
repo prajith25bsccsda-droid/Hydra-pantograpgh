@@ -146,6 +146,14 @@ function capitalize(value) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+function updateDifficultyBadge(difficulty) {
+  const badge = document.getElementById("hud-difficulty");
+  if (!badge) return;
+  badge.textContent = difficulty;
+  badge.className = "stat-value";
+  badge.classList.add(`difficulty-${difficulty.toLowerCase()}`);
+}
+
 function updateObjectiveDisplay(hydraulic, drawing, drawingProgress = 0) {
   const hydraulicLabel = document.getElementById("objective-hydraulic");
   const drawingLabel = document.getElementById("objective-drawing");
@@ -248,17 +256,26 @@ function startPhase(index) {
   document.getElementById("btn-game-start").textContent = "▶ Start";
   document.getElementById("objective-title").textContent = phase.objective.title;
   document.getElementById("objective-description").textContent =
-    `${phase.objective.hydraulic}. ${phase.objective.description}`;
+    `${state.settings.difficulty} mode · ${phase.objective.hydraulic}. ${phase.objective.description}`;
+  const baseAccuracy = phase.objective.accuracy;
+  const effectiveAccuracy =
+    state.settings.difficulty === "Easy"
+      ? Math.max(0.58, baseAccuracy - 0.10)
+      : state.settings.difficulty === "Hard"
+        ? Math.min(0.96, baseAccuracy + 0.08)
+        : baseAccuracy;
   document.getElementById("challenge-difficulty").textContent =
-    `Difficulty: ${phase.objective.difficulty}`;
+    `Difficulty: ${state.settings.difficulty}`;
   document.getElementById("challenge-accuracy").textContent =
-    `Accuracy: ${Math.round(phase.objective.accuracy * 100)}%`;
+    `Accuracy: ${Math.round(effectiveAccuracy * 100)}%`;
   updateObjectiveDisplay(false, false, 0);
   drawingToggle.setAttribute("aria-pressed", "true");
   drawingToggle.textContent = "✎ On";
   game.setDrawingEnabled(true);
   shapeTemplate.value = phase.objective.shape;
   game.setShapeTemplate(phase.objective.shape);
+  game.setDifficulty(state.settings.difficulty);
+  updateDifficultyBadge(state.settings.difficulty);
   setGameStatus("ready");
 
   showScreen("game");
@@ -348,6 +365,8 @@ function restartPhase() {
   const objectiveShape = PHASES[currentPhaseIndex].objective.shape;
   shapeTemplate.value = objectiveShape;
   game.setShapeTemplate(objectiveShape);
+  game.setDifficulty(state.settings.difficulty);
+  updateDifficultyBadge(state.settings.difficulty);
   setGameStatus("running");
   sound.playGateToggle(false);
 }
@@ -474,17 +493,21 @@ const ambienceCheckbox = document.getElementById("setting-ambience");
 const particlesCheckbox = document.getElementById("setting-particles");
 const sensitivityRange = document.getElementById("setting-sensitivity");
 const sensitivityValue = document.getElementById("setting-sensitivity-value");
+const difficultySelect = document.getElementById("setting-difficulty");
 
 sfxCheckbox.checked = state.settings.sfx;
 ambienceCheckbox.checked = state.settings.ambience;
 particlesCheckbox.checked = state.settings.particles;
 sensitivityRange.value = state.settings.movementSensitivity;
 sensitivityValue.textContent = `${state.settings.movementSensitivity}%`;
+difficultySelect.value = state.settings.difficulty;
 
 sound.setSfx(state.settings.sfx);
 sound.setAmbience(state.settings.ambience);
 game.setParticlesEnabled(state.settings.particles);
 game.setMovementSensitivity(state.settings.movementSensitivity);
+game.setDifficulty(state.settings.difficulty);
+updateDifficultyBadge(state.settings.difficulty);
 
 sfxCheckbox.addEventListener("change", (e) => {
   state.settings.sfx = e.target.checked;
@@ -509,6 +532,17 @@ sensitivityRange.addEventListener("input", (e) => {
   sensitivityValue.textContent = `${value}%`;
   state.settings.movementSensitivity = value;
   game.setMovementSensitivity(value);
+  saveState(state);
+});
+
+difficultySelect.addEventListener("change", (e) => {
+  const difficulty = e.target.value;
+  state.settings.difficulty = difficulty;
+  game.setDifficulty(difficulty);
+  updateDifficultyBadge(difficulty);
+  if (game.phase) {
+    game.setChallengeTimer(game._getChallengeTimeLimit());
+  }
   saveState(state);
 });
 

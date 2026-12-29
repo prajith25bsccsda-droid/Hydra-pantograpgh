@@ -6,6 +6,7 @@ const DEFAULT_STATE = {
     ambience: false,
     particles: true,
     movementSensitivity: 100,
+    difficulty: "Medium",
   },
   completedPhases: [], // array of "level-phase" e.g. "1-1"
   completedChallenges: [],
@@ -38,6 +39,9 @@ export function loadState() {
           typeof parsed.settings?.movementSensitivity === "number"
             ? Math.max(25, Math.min(150, parsed.settings.movementSensitivity))
             : DEFAULT_STATE.settings.movementSensitivity,
+        difficulty: ["Easy", "Medium", "Hard"].includes(parsed.settings?.difficulty)
+          ? parsed.settings.difficulty
+          : "Medium",
       },
       completedPhases: Array.isArray(parsed.completedPhases) ? parsed.completedPhases : [],
       completedChallenges: Array.isArray(parsed.completedChallenges) ? parsed.completedChallenges : [],
